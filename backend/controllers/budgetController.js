@@ -2,7 +2,10 @@ const {
     setBudget: saveBudget,
     getBudgetStatus,
     getBudgetHistory,
-    ensureMonthlyBudget
+    ensureMonthlyBudget,
+    getCategoryBudgets: fetchCategoryBudgets,
+    setCategoryBudget: saveCategoryBudget,
+    deleteCategoryBudget: removeCategoryBudget,
 } = require('../services/budgetService');
 
 const setBudget = async (req, res) => {
@@ -73,8 +76,60 @@ const getBudgetHistoryController = async (req, res) => {
     }
 };
 
+const getCategoryBudgets = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const month = req.query.month || new Date().toISOString().slice(0, 7);
+        const data = await fetchCategoryBudgets(userId, month);
+
+        return res.json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        return res.status(error.status || 500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const setCategoryBudget = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { categoryId, monthly_limit, month } = req.body;
+        const result = await saveCategoryBudget(userId, categoryId, monthly_limit, month);
+
+        return res.status(200).json({
+            success: true,
+            message: "Category budget saved successfully",
+            data: result,
+        });
+    } catch (error) {
+        return res.status(error.status || 500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const deleteCategoryBudget = async (req, res) => {
+    try {
+        const result = await removeCategoryBudget(req.params.id, req.user.id);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
 module.exports = {
     setBudget,
     getBudget,
-    getBudgetHistory: getBudgetHistoryController
+    getBudgetHistory: getBudgetHistoryController,
+    getCategoryBudgets,
+    setCategoryBudget,
+    deleteCategoryBudget,
 };

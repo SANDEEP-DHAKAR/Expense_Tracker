@@ -1,4 +1,7 @@
 const db = require("../config/db");
+const { createNotification } = require("./notificationService");
+
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const getBudgetStatus = async (userId, month = new Date().toISOString().slice(0, 7)) => {
     const [budgetRows] = await db.query(
@@ -154,9 +157,195 @@ const ensureMonthlyBudget = async (userId, month) => {
     return monthly_limit;
 };
 
+const getCategoryBudgets = async (userId, month = new Date().toISOString().slice(0, 7)) => {
+    await db.ensureFeatureTables?.();
+
+    if (!MONTH_REGEX.test(month)) {
+        const error = new Error("Month must be in YYYY-MM format");
+        error.status = 400;
+        throw error;
+    }
+
+    const [rows] = await db.query(
+        `SELECT
+            cb.id,
+            cb.category_id,
+            c.name AS category_name,
+            cb.month,
+            cb.monthly_limit,
+            COALESCE(exp_cat.spent, 0) AS spent
+         FROM category_budgets cb
+         JOIN categories c ON c.id = cb.category_id
+         LEFT JOIN (
+            SELECT category_id, SUM(amount) AS spent
+            FROM expenses
+            WHERE user_id = ? AND DATE_FORMAT(expense_date, '%Y-%m') = ?
+            GROUP BY category_id
+         ) exp_cat ON exp_cat.category_id = cb.category_id
+         WHERE cb.user_id = ? AND cb.month = ?
+         ORDER BY c.name ASC`,
+        [userId, month, userId, month]
+    );
+
+    const items = rows.map((row) => {
+        const limit = Number(row.monthly_limit || 0);
+        const spent = Number(row.spent || 0);
+        const remaining = limit - spent;
+        const usedPercentage = limit > 0 ? Number(((spent / limit) * 100).toFixed(1)) : 0;
+        const status = spent > limit ? "over" : usedPercentage >= 80 ? "warning" : "safe";
+
+        return {
+            id: row.id,
+            category_id: row.category_id,
+            category_name: row.category_name,
+            month: row.month,
+            monthly_limit: limit,
+            spent,
+            remaining,
+            used_percentage: usedPercentage,
+            status,
+        };
+    });
+
+    const totalAllocated = items.reduce((acc, item) => acc + item.monthly_limit, 0);
+    const totalSpent = items.reduce((acc, item) => acc + item.spent, 0);
+
+    return {
+        month,
+        items,
+        summary: {
+            count: items.length,
+            total_allocated: totalAllocated,
+            total_spent: totalSpent,
+            over_count: items.filter((item) => item.status === "over").length,
+        },
+    };
+};
+
+const setCategoryBudget = async (userId, categoryId, monthly_limit, month) => {
+    await db.ensureFeatureTables?.();
+
+    const parsedCatId = Number(categoryId);
+    const parsedLimit = Number(monthly_limit);
+
+    if (!parsedCatId || !Number.isInteger(parsedCatId) || parsedCatId <= 0) {
+        const error = new Error("Valid categoryId is required");
+        error.status = 400;
+        throw error;
+    }
+    if (!parsedLimit || parsedLimit <= 0) {
+        const error = new Error("Valid monthly_limit is required");
+        error.status = 400;
+        throw error;
+    }
+    if (!month || !MONTH_REGEX.test(month)) {
+        const error = new Error("Month is required in YYYY-MM format");
+        error.status = 400;
+        throw error;
+    }
+
+    const [catRows] = await db.query(
+        `SELECT id, name FROM categories WHERE id = ? AND (user_id IS NULL OR user_id = ?)`,
+        [parsedCatId, userId]
+    );
+    if (catRows.length === 0) {
+        const error = new Error("Category not found");
+        error.status = 404;
+        throw error;
+    }
+
+    await db.query(
+        `INSERT INTO category_budgets (user_id, category_id, month, monthly_limit)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE monthly_limit = ?`,
+        [userId, parsedCatId, month, parsedLimit, parsedLimit]
+    );
+
+    return {
+        success: true,
+        category_id: parsedCatId,
+        category_name: catRows[0].name,
+        month,
+        monthly_limit: parsedLimit,
+    };
+};
+
+const deleteCategoryBudget = async (id, userId) => {
+    await db.ensureFeatureTables?.();
+
+    const [result] = await db.query(
+        `DELETE FROM category_budgets WHERE id = ? AND user_id = ?`,
+        [id, userId]
+    );
+
+    if (result.affectedRows === 0) {
+        const error = new Error("Category budget not found");
+        error.status = 404;
+        throw error;
+    }
+
+    return {
+        success: true,
+        message: "Category budget deleted",
+    };
+};
+
+const checkCategoryBudgetAlerts = async (userId, categoryId, monthKey, addedAmount) => {
+    if (!categoryId || !monthKey || !Number(addedAmount)) return;
+    await db.ensureFeatureTables?.();
+
+    const [rows] = await db.query(
+        `SELECT
+            cb.monthly_limit,
+            c.name AS category_name,
+            COALESCE(SUM(e.amount), 0) AS total_spent
+         FROM category_budgets cb
+         JOIN categories c ON c.id = cb.category_id
+         LEFT JOIN expenses e
+            ON e.user_id = cb.user_id
+            AND e.category_id = cb.category_id
+            AND DATE_FORMAT(e.expense_date, '%Y-%m') = cb.month
+         WHERE cb.user_id = ? AND cb.category_id = ? AND cb.month = ?
+         GROUP BY cb.monthly_limit, c.name`,
+        [userId, categoryId, monthKey]
+    );
+
+    if (rows.length === 0) return;
+
+    const limit = Number(rows[0].monthly_limit || 0);
+    const spent = Number(rows[0].total_spent || 0);
+    const categoryName = rows[0].category_name || "Category";
+    if (limit <= 0) return;
+
+    const previousSpent = spent - Number(addedAmount);
+    const thresholds = [0.8, 1.0];
+
+    thresholds.forEach((threshold) => {
+        const previousCrossed = previousSpent >= limit * threshold;
+        const currentlyCrossed = spent >= limit * threshold;
+
+        if (!previousCrossed && currentlyCrossed) {
+            const message =
+                threshold === 1.0
+                    ? `${categoryName} budget exceeded 100% 🚨`
+                    : `${categoryName} budget crossed 80% ⚠️`;
+
+            createNotification(
+                userId,
+                threshold === 1.0 ? "danger" : "warning",
+                message
+            ).catch(() => null);
+        }
+    });
+};
+
 module.exports = {
     getBudgetStatus,
     setBudget,
     getBudgetHistory,
-    ensureMonthlyBudget
+    ensureMonthlyBudget,
+    getCategoryBudgets,
+    setCategoryBudget,
+    deleteCategoryBudget,
+    checkCategoryBudgetAlerts
 };

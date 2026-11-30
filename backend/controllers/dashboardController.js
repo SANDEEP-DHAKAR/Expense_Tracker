@@ -6,11 +6,18 @@ const {
 } = require('../services/dashboardService');
 
 const { getBudgetStatus } = require('../services/budgetService'); // 🔥 IMPORTANT
+const {
+    processDueRecurringExpenses,
+    fetchRecurringOverviewOnly,
+} = require('../services/recurringService');
 
 // 🧾 Dashboard Controller
 const getDashboard = async (req, res) => {
     try {
         const userId = req.user.id;
+
+        // Auto-process any due recurring bills before aggregating dashboard stats
+        await processDueRecurringExpenses(userId).catch(() => null);
 
         // 🔥 Parallel calls (FAST 💀)
         const [
@@ -18,14 +25,20 @@ const getDashboard = async (req, res) => {
             categoryData,
             recent,
             monthlyGraph,
-            budgetStatus
+            budgetStatus,
+            recurringOverview
         ] = await Promise.all([
             getDashboardSummary(userId),
             getCategoryBreakdown(userId),
             getRecentExpenses(userId),
             getMonthlyData(userId),
-            getBudgetStatus(userId)
+            getBudgetStatus(userId),
+            fetchRecurringOverviewOnly(userId).catch(() => ({ items: [], summary: {} }))
         ]);
+
+        const upcomingRecurring = (recurringOverview?.items || [])
+            .filter((item) => item.is_active)
+            .slice(0, 4);
 
         res.json({
             success: true,
@@ -66,7 +79,13 @@ const getDashboard = async (req, res) => {
             })),
 
             // 💰 BUDGET + ALERT 🚨
-            budget: budgetStatus
+            budget: budgetStatus,
+
+            // 🔁 RECURRING BILLS & SUBSCRIPTIONS
+            recurring: {
+                summary: recurringOverview?.summary || {},
+                upcoming: upcomingRecurring
+            }
         });
 
     } catch (error) {

@@ -31,6 +31,7 @@ import {
 import toast from "react-hot-toast";
 
 import AppShell from "../components/AppShell";
+import CategoryBudgetsSection from "../components/budgets/CategoryBudgetsSection";
 import { PageHeader, controlClass } from "../components/ui/Primitives";
 import { PanelSkeleton } from "../components/ui/Skeleton";
 import { getBudgetHistory, setBudget } from "../api/budgets";
@@ -1011,6 +1012,9 @@ export default function Budgets() {
                 </div>
               )}
             </section>
+
+            {/* CATEGORY-WISE BUDGETS */}
+            <CategoryBudgetsSection />
           </>
         )}
       </div>

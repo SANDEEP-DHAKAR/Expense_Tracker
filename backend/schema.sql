@@ -175,6 +175,59 @@ CREATE TABLE `incomes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='User income and cash inflow ledger';
 
+-- ==============================================================================
+-- 8c. TABLE: category_budgets
+-- Per-category monthly budget thresholds per user and per month (YYYY-MM).
+-- ==============================================================================
+DROP TABLE IF EXISTS `category_budgets`;
+CREATE TABLE `category_budgets` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'User ID owning the category budget',
+    `category_id` INT NOT NULL COMMENT 'Target category ID',
+    `month` VARCHAR(7) NOT NULL COMMENT 'Target month in YYYY-MM format',
+    `monthly_limit` DECIMAL(10,2) NOT NULL COMMENT 'Max category expenditure ceiling',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Record timestamp',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_cat_budgets_user_cat_month` (`user_id`, `category_id`, `month`),
+    KEY `idx_cat_budgets_user_month` (`user_id`, `month`),
+    CONSTRAINT `fk_cat_budgets_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_cat_budgets_category` FOREIGN KEY (`category_id`)
+        REFERENCES `categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Per-category monthly budget limits';
+
+-- ==============================================================================
+-- 8d. TABLE: recurring_expenses
+-- Automated / scheduled recurring bills, EMIs, and subscriptions.
+-- ==============================================================================
+DROP TABLE IF EXISTS `recurring_expenses`;
+CREATE TABLE `recurring_expenses` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `category_id` INT DEFAULT NULL COMMENT 'Associated expense category ID',
+    `title` VARCHAR(120) NOT NULL COMMENT 'Bill or subscription name (e.g. Rent, Netflix)',
+    `amount` DECIMAL(10,2) NOT NULL COMMENT 'Recurring amount',
+    `frequency` VARCHAR(20) NOT NULL DEFAULT 'monthly' COMMENT 'daily, weekly, monthly, or yearly',
+    `interval_count` INT NOT NULL DEFAULT 1 COMMENT 'Repeat every N frequency units',
+    `start_date` DATE NOT NULL COMMENT 'Schedule start date',
+    `next_due_date` DATE NOT NULL COMMENT 'Next scheduled charge date',
+    `last_logged_at` DATE DEFAULT NULL COMMENT 'Last date an expense was logged from this rule',
+    `end_date` DATE DEFAULT NULL COMMENT 'Optional end date for fixed-term EMIs',
+    `auto_log` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = auto-insert into expenses when due, 0 = manual reminder',
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = active, 0 = paused/completed',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional note',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_recurring_user_active_due` (`user_id`, `is_active`, `next_due_date`),
+    CONSTRAINT `fk_recurring_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_recurring_category` FOREIGN KEY (`category_id`)
+        REFERENCES `categories` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Recurring bills, EMIs, and subscriptions';
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 

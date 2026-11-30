@@ -8,6 +8,7 @@ import {
   Moon,
   PiggyBank,
   ReceiptText,
+  Repeat,
   Sun,
 } from "lucide-react";
 
@@ -18,6 +19,7 @@ const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: ChartNoAxesCombined },
   { label: "Income", path: "/incomes", icon: Banknote },
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
+  { label: "Recurring", path: "/recurring", icon: Repeat },
   { label: "Budgets", path: "/budgets", icon: PiggyBank },
   { label: "Categories", path: "/categories", icon: FolderKanban },
 ];
@@ -147,7 +149,7 @@ export default function MobileNavbar() {
       </div>
 
       {/* NAVIGATION */}
-      <nav className="mt-4 grid grid-cols-5 gap-1.5">
+      <nav className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
         {navItems.map((item) => {
           const Icon = item.icon;
 

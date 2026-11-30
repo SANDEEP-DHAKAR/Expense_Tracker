@@ -11,6 +11,7 @@ const {
 } = require("../models/expenseModel");
 
 const { createNotification } = require("./notificationService");
+const { checkCategoryBudgetAlerts } = require("./budgetService");
 
 // ➕ ADD EXPENSE (WITH BUDGET ALERTS)
 const addExpense = async (userId, data) => {
@@ -87,6 +88,10 @@ const addExpense = async (userId, data) => {
                 ).catch(() => null);
             }
         });
+    }
+
+    if (categoryId) {
+        checkCategoryBudgetAlerts(userId, categoryId, monthKey, amount).catch(() => null);
     }
 
     return {

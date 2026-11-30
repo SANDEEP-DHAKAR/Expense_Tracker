@@ -8,6 +8,7 @@ import {
   Moon,
   PiggyBank,
   ReceiptText,
+  Repeat,
   Sun,
 } from "lucide-react";
 
@@ -29,6 +30,11 @@ const navItems = [
     label: "Expenses",
     path: "/expenses",
     icon: ReceiptText,
+  },
+  {
+    label: "Recurring",
+    path: "/recurring",
+    icon: Repeat,
   },
   {
     label: "Budgets",

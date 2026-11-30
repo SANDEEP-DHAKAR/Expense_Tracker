@@ -7,6 +7,7 @@ import ChartsSection from "../components/dashboard/ChartsSection";
 import Header from "../components/dashboard/Header";
 import RecentTransactions from "../components/dashboard/RecentTransactions";
 import StatsCards from "../components/dashboard/StatsCards";
+import UpcomingRecurringWidget from "../components/dashboard/UpcomingRecurringWidget";
 
 import { PanelSkeleton } from "../components/ui/Skeleton";
 
@@ -124,6 +125,11 @@ export default function DashboardLayout() {
                 {/* 3. CATEGORY BREAKDOWN */}
                 <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(16,185,129,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(16,185,129,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
                   <CategoryBreakdown />
+                </div>
+
+                {/* 4. UPCOMING RECURRING BILLS */}
+                <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(139,92,246,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(139,92,246,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
+                  <UpcomingRecurringWidget />
                 </div>
               </aside>
             </div>

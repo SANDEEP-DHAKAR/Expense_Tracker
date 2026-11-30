@@ -120,11 +120,79 @@ const validateIncomeBody = (req, res, next) => {
     return next();
 };
 
+const ALLOWED_RECURRING_FREQUENCIES = ["daily", "weekly", "monthly", "yearly"];
+
+const validateRecurringBody = (req, res, next) => {
+    const {
+        title,
+        amount,
+        frequency,
+        intervalCount,
+        startDate,
+        nextDueDate,
+        endDate,
+        note,
+    } = req.body || {};
+    const errors = [];
+
+    if (!title || typeof title !== "string" || !title.trim() || title.trim().length > 120) {
+        errors.push("title is required and must be up to 120 characters");
+    }
+    if (amount === undefined || Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+        errors.push("amount must be a positive number");
+    }
+    if (!frequency || !ALLOWED_RECURRING_FREQUENCIES.includes(String(frequency).toLowerCase())) {
+        errors.push("frequency must be one of daily, weekly, monthly, yearly");
+    }
+    if (
+        intervalCount !== undefined &&
+        (!Number.isInteger(Number(intervalCount)) || Number(intervalCount) < 1 || Number(intervalCount) > 365)
+    ) {
+        errors.push("intervalCount must be an integer between 1 and 365");
+    }
+    if (!startDate || typeof startDate !== "string" || !isoDateRegex.test(startDate)) {
+        errors.push("startDate must be in YYYY-MM-DD format");
+    }
+    if (nextDueDate && (typeof nextDueDate !== "string" || !isoDateRegex.test(nextDueDate))) {
+        errors.push("nextDueDate must be in YYYY-MM-DD format");
+    }
+    if (endDate && (typeof endDate !== "string" || !isoDateRegex.test(endDate))) {
+        errors.push("endDate must be in YYYY-MM-DD format");
+    }
+    if (endDate && startDate && isoDateRegex.test(endDate) && isoDateRegex.test(startDate) && endDate < startDate) {
+        errors.push("endDate cannot be earlier than startDate");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be a string up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 const validateNumericIdParam = (paramKey) => (req, res, next) => {
     const value = req.params?.[paramKey];
     if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
         return badRequest(res, [`${paramKey} must be a positive number`]);
     }
+    return next();
+};
+
+const validateCategoryBudgetBody = (req, res, next) => {
+    const { categoryId, monthly_limit, month } = req.body || {};
+    const errors = [];
+
+    if (!categoryId || !Number.isInteger(Number(categoryId)) || Number(categoryId) <= 0) {
+        errors.push("categoryId must be a valid positive integer");
+    }
+    if (monthly_limit === undefined || Number.isNaN(Number(monthly_limit)) || Number(monthly_limit) <= 0) {
+        errors.push("monthly_limit must be a positive number");
+    }
+    if (!month || typeof month !== "string" || !monthRegex.test(month)) {
+        errors.push("month must be in YYYY-MM format");
+    }
+
+    if (errors.length) return badRequest(res, errors);
     return next();
 };
 
@@ -149,6 +217,8 @@ module.exports = {
     validateIncomeBody,
     validateCategoryBody,
     validateBudgetBody,
+    validateCategoryBudgetBody,
+    validateRecurringBody,
     validateNumericIdParam,
     validateBulkDeleteBody,
 };

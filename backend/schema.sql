@@ -58,6 +58,7 @@ CREATE TABLE `expenses` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `user_id` INT DEFAULT NULL COMMENT 'User who incurred the expense',
     `category_id` INT DEFAULT NULL COMMENT 'Associated category ID',
+    `account_id` INT DEFAULT NULL COMMENT 'Payment account / wallet ID',
     `amount` DECIMAL(10,2) NOT NULL COMMENT 'Transaction amount in INR/currency',
     `description` TEXT COMMENT 'Detailed expense description or payee',
     `note` VARCHAR(255) DEFAULT NULL COMMENT 'Short memo or quick note',
@@ -162,6 +163,7 @@ DROP TABLE IF EXISTS `incomes`;
 CREATE TABLE `incomes` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `user_id` INT NOT NULL COMMENT 'User who received the income',
+    `account_id` INT DEFAULT NULL COMMENT 'Account / wallet credited',
     `source` VARCHAR(100) NOT NULL COMMENT 'Income source/type (Salary, Freelance, Business, Investment, Bonus, Other)',
     `amount` DECIMAL(10,2) NOT NULL COMMENT 'Income amount in INR/currency',
     `note` VARCHAR(255) DEFAULT NULL COMMENT 'Short memo or description',
@@ -206,6 +208,7 @@ CREATE TABLE `recurring_expenses` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `user_id` INT NOT NULL COMMENT 'Owner user ID',
     `category_id` INT DEFAULT NULL COMMENT 'Associated expense category ID',
+    `account_id` INT DEFAULT NULL COMMENT 'Payment account / wallet ID',
     `title` VARCHAR(120) NOT NULL COMMENT 'Bill or subscription name (e.g. Rent, Netflix)',
     `amount` DECIMAL(10,2) NOT NULL COMMENT 'Recurring amount',
     `frequency` VARCHAR(20) NOT NULL DEFAULT 'monthly' COMMENT 'daily, weekly, monthly, or yearly',
@@ -227,6 +230,49 @@ CREATE TABLE `recurring_expenses` (
         REFERENCES `categories` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Recurring bills, EMIs, and subscriptions';
+
+-- ==============================================================================
+-- 8e. TABLE: payment_accounts & account_transfers
+-- Payment methods, bank accounts, UPI, cash wallets, credit cards & transfers.
+-- ==============================================================================
+DROP TABLE IF EXISTS `account_transfers`;
+DROP TABLE IF EXISTS `payment_accounts`;
+CREATE TABLE `payment_accounts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `name` VARCHAR(80) NOT NULL COMMENT 'Wallet / Account name (e.g. Cash, HDFC UPI, ICICI Card)',
+    `type` VARCHAR(30) NOT NULL DEFAULT 'bank' COMMENT 'cash, upi, bank, credit_card, wallet',
+    `opening_balance` DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Opening balance',
+    `credit_limit` DECIMAL(12,2) DEFAULT NULL COMMENT 'Credit limit (only for credit_card)',
+    `color` VARCHAR(30) NOT NULL DEFAULT 'emerald' COMMENT 'UI theme accent color',
+    `is_default` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Default payment method flag',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_payment_accounts_user` (`user_id`),
+    CONSTRAINT `fk_payment_accounts_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='User payment accounts and wallets';
+
+CREATE TABLE `account_transfers` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `from_account_id` INT NOT NULL COMMENT 'Source account ID',
+    `to_account_id` INT NOT NULL COMMENT 'Destination account ID',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT 'Transferred amount',
+    `transfer_date` DATE NOT NULL COMMENT 'Date of transfer',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional memo',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_transfers_user_date` (`user_id`, `transfer_date`),
+    CONSTRAINT `fk_transfers_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_transfers_from` FOREIGN KEY (`from_account_id`)
+        REFERENCES `payment_accounts` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_transfers_to` FOREIGN KEY (`to_account_id`)
+        REFERENCES `payment_accounts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Account-to-account transfers and credit card bill payments';
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;

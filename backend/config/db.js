@@ -75,70 +75,154 @@ const REQUIRED_TABLES = [
 
 let featureTablesPromise = null;
 
+const ensureColumnWithIndex = async (tableName, columnName, columnDef, indexName) => {
+    const [colRows] = await db.query(
+        `SHOW COLUMNS FROM \`${tableName}\` LIKE ?`,
+        [columnName]
+    );
+
+    if (colRows.length === 0) {
+        await db.query(
+            `ALTER TABLE \`${tableName}\` ADD COLUMN \`${columnName}\` ${columnDef}`
+        );
+    }
+
+    if (indexName) {
+        const [idxRows] = await db.query(
+            `SHOW INDEX FROM \`${tableName}\` WHERE Key_name = ?`,
+            [indexName]
+        );
+        if (idxRows.length === 0) {
+            await db.query(
+                `ALTER TABLE \`${tableName}\` ADD INDEX \`${indexName}\` (\`${columnName}\`)`
+            );
+        }
+    }
+};
+
 // Auto-initialize missing tables from schema.sql + safe incremental feature tables
 const ensureFeatureTables = async () => {
     if (!featureTablesPromise) {
-        featureTablesPromise = Promise.all([
-            db.query(`
-                CREATE TABLE IF NOT EXISTS incomes (
+        featureTablesPromise = (async () => {
+            await Promise.all([
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS incomes (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        source VARCHAR(100) NOT NULL,
+                        amount DECIMAL(10,2) NOT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        income_date DATE NOT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_incomes_user_id (user_id),
+                        KEY idx_incomes_date (income_date),
+                        CONSTRAINT fk_incomes_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS category_budgets (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        category_id INT NOT NULL,
+                        month VARCHAR(7) NOT NULL,
+                        monthly_limit DECIMAL(10,2) NOT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        UNIQUE KEY uk_cat_budgets_user_cat_month (user_id, category_id, month),
+                        KEY idx_cat_budgets_user_month (user_id, month),
+                        CONSTRAINT fk_cat_budgets_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_cat_budgets_category FOREIGN KEY (category_id)
+                            REFERENCES categories (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS recurring_expenses (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        category_id INT DEFAULT NULL,
+                        title VARCHAR(120) NOT NULL,
+                        amount DECIMAL(10,2) NOT NULL,
+                        frequency VARCHAR(20) NOT NULL DEFAULT 'monthly',
+                        interval_count INT NOT NULL DEFAULT 1,
+                        start_date DATE NOT NULL,
+                        next_due_date DATE NOT NULL,
+                        last_logged_at DATE DEFAULT NULL,
+                        end_date DATE DEFAULT NULL,
+                        auto_log TINYINT(1) NOT NULL DEFAULT 1,
+                        is_active TINYINT(1) NOT NULL DEFAULT 1,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_recurring_user_active_due (user_id, is_active, next_due_date),
+                        CONSTRAINT fk_recurring_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_recurring_category FOREIGN KEY (category_id)
+                            REFERENCES categories (id) ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS payment_accounts (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        name VARCHAR(80) NOT NULL,
+                        type VARCHAR(30) NOT NULL DEFAULT 'bank',
+                        opening_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                        credit_limit DECIMAL(12,2) DEFAULT NULL,
+                        color VARCHAR(30) NOT NULL DEFAULT 'emerald',
+                        is_default TINYINT(1) NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_payment_accounts_user (user_id),
+                        CONSTRAINT fk_payment_accounts_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+            ]);
+
+            await db.query(`
+                CREATE TABLE IF NOT EXISTS account_transfers (
                     id INT NOT NULL AUTO_INCREMENT,
                     user_id INT NOT NULL,
-                    source VARCHAR(100) NOT NULL,
-                    amount DECIMAL(10,2) NOT NULL,
+                    from_account_id INT NOT NULL,
+                    to_account_id INT NOT NULL,
+                    amount DECIMAL(12,2) NOT NULL,
+                    transfer_date DATE NOT NULL,
                     note VARCHAR(255) DEFAULT NULL,
-                    income_date DATE NOT NULL,
                     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (id),
-                    KEY idx_incomes_user_id (user_id),
-                    KEY idx_incomes_date (income_date),
-                    CONSTRAINT fk_incomes_user FOREIGN KEY (user_id)
-                        REFERENCES users (id) ON DELETE CASCADE
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-            `),
-            db.query(`
-                CREATE TABLE IF NOT EXISTS category_budgets (
-                    id INT NOT NULL AUTO_INCREMENT,
-                    user_id INT NOT NULL,
-                    category_id INT NOT NULL,
-                    month VARCHAR(7) NOT NULL,
-                    monthly_limit DECIMAL(10,2) NOT NULL,
-                    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (id),
-                    UNIQUE KEY uk_cat_budgets_user_cat_month (user_id, category_id, month),
-                    KEY idx_cat_budgets_user_month (user_id, month),
-                    CONSTRAINT fk_cat_budgets_user FOREIGN KEY (user_id)
+                    KEY idx_transfers_user_date (user_id, transfer_date),
+                    CONSTRAINT fk_transfers_user FOREIGN KEY (user_id)
                         REFERENCES users (id) ON DELETE CASCADE,
-                    CONSTRAINT fk_cat_budgets_category FOREIGN KEY (category_id)
-                        REFERENCES categories (id) ON DELETE CASCADE
+                    CONSTRAINT fk_transfers_from FOREIGN KEY (from_account_id)
+                        REFERENCES payment_accounts (id) ON DELETE CASCADE,
+                    CONSTRAINT fk_transfers_to FOREIGN KEY (to_account_id)
+                        REFERENCES payment_accounts (id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-            `),
-            db.query(`
-                CREATE TABLE IF NOT EXISTS recurring_expenses (
-                    id INT NOT NULL AUTO_INCREMENT,
-                    user_id INT NOT NULL,
-                    category_id INT DEFAULT NULL,
-                    title VARCHAR(120) NOT NULL,
-                    amount DECIMAL(10,2) NOT NULL,
-                    frequency VARCHAR(20) NOT NULL DEFAULT 'monthly',
-                    interval_count INT NOT NULL DEFAULT 1,
-                    start_date DATE NOT NULL,
-                    next_due_date DATE NOT NULL,
-                    last_logged_at DATE DEFAULT NULL,
-                    end_date DATE DEFAULT NULL,
-                    auto_log TINYINT(1) NOT NULL DEFAULT 1,
-                    is_active TINYINT(1) NOT NULL DEFAULT 1,
-                    note VARCHAR(255) DEFAULT NULL,
-                    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                    PRIMARY KEY (id),
-                    KEY idx_recurring_user_active_due (user_id, is_active, next_due_date),
-                    CONSTRAINT fk_recurring_user FOREIGN KEY (user_id)
-                        REFERENCES users (id) ON DELETE CASCADE,
-                    CONSTRAINT fk_recurring_category FOREIGN KEY (category_id)
-                        REFERENCES categories (id) ON DELETE SET NULL
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-            `),
-        ]).catch((err) => {
+            `);
+
+            await ensureColumnWithIndex(
+                "expenses",
+                "account_id",
+                "INT DEFAULT NULL",
+                "idx_expenses_account_id"
+            );
+            await ensureColumnWithIndex(
+                "incomes",
+                "account_id",
+                "INT DEFAULT NULL",
+                "idx_incomes_account_id"
+            );
+            await ensureColumnWithIndex(
+                "recurring_expenses",
+                "account_id",
+                "INT DEFAULT NULL",
+                "idx_recurring_account_id"
+            );
+        })().catch((err) => {
             featureTablesPromise = null;
             throw err;
         });

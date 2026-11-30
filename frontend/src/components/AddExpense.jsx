@@ -11,16 +11,17 @@ import toast from "react-hot-toast";
 import { addExpense } from "../api/expenses";
 import { getCategories } from "../api/categories";
 
-import {
-  controlClass,
-  primaryButtonClass,
-} from "./ui/Primitives";
+import { controlClass } from "./ui/Primitives";
 
 export default function AddExpense({
   refresh,
   categories: providedCategories,
+  accounts = [],
   compact = false,
 }) {
+  const defaultAccountId =
+    accounts.find((a) => a.is_default)?.id || accounts[0]?.id || "";
+
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(
@@ -29,6 +30,10 @@ export default function AddExpense({
 
   const [categoryId, setCategoryId] =
     useState("");
+  const [accountId, setAccountId] = useState(null);
+
+  const effectiveAccountId =
+    accountId !== null ? accountId : defaultAccountId ? String(defaultAccountId) : "";
 
   const [categories, setCategories] =
     useState(providedCategories || []);
@@ -96,6 +101,7 @@ export default function AddExpense({
         amount: Number(amount),
         expenseDate: date,
         categoryId: Number(categoryId),
+        ...(effectiveAccountId ? { accountId: Number(effectiveAccountId) } : {}),
         note: title.trim(),
       });
 
@@ -218,34 +224,57 @@ export default function AddExpense({
           </div>
         </div>
 
-        {/* CATEGORY */}
-        <div>
-          <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
-            Category
-          </label>
+        {/* CATEGORY & PAYMENT ACCOUNT */}
+        <div className={accounts.length > 0 ? "grid gap-4 sm:grid-cols-2" : ""}>
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+              Category
+            </label>
 
-          <select
-            value={categoryId}
-            onChange={(event) =>
-              setCategoryId(
-                event.target.value
-              )
-            }
-            className={`h-12 w-full min-w-0 appearance-none rounded-2xl px-4 ${controlClass}`}
-          >
-            <option value="">
-              Select category
-            </option>
-
-            {categories.map((cat) => (
-              <option
-                key={cat.id}
-                value={cat.id}
-              >
-                {cat.name}
+            <select
+              value={categoryId}
+              onChange={(event) =>
+                setCategoryId(
+                  event.target.value
+                )
+              }
+              className={`h-12 w-full min-w-0 appearance-none rounded-2xl px-4 ${controlClass}`}
+            >
+              <option value="">
+                Select category
               </option>
-            ))}
-          </select>
+
+              {categories.map((cat) => (
+                <option
+                  key={cat.id}
+                  value={cat.id}
+                >
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {accounts.length > 0 && (
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                Payment Account
+              </label>
+
+              <select
+                value={effectiveAccountId}
+                onChange={(event) => setAccountId(event.target.value)}
+                className={`h-12 w-full min-w-0 appearance-none rounded-2xl px-4 ${controlClass}`}
+              >
+                <option value="">No Wallet</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={String(acc.id)}>
+                    {acc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* BUTTON */}

@@ -46,6 +46,7 @@ export function printExpenseStatementPdf({
         <td><span class="badge">${escapeHtml(
           item.category_name || item.category || "Uncategorized"
         )}</span></td>
+        <td>${escapeHtml(item.account_name || "-")}</td>
         <td class="amount">${escapeHtml(formatCurrency(item.amount))}</td>
       </tr>`
     )
@@ -176,8 +177,9 @@ export function printExpenseStatementPdf({
         <th style="width: 44px;">#</th>
         <th style="width: 110px;">Date</th>
         <th>Description / Note</th>
-        <th style="width: 140px;">Category</th>
-        <th class="amount" style="width: 120px;">Amount</th>
+        <th style="width: 120px;">Category</th>
+        <th style="width: 120px;">Account</th>
+        <th class="amount" style="width: 110px;">Amount</th>
       </tr>
     </thead>
     <tbody>

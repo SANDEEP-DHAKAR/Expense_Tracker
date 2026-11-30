@@ -69,11 +69,13 @@ const getRecentExpenses = async (userId) => {
             e.amount,
             e.note,
             e.expense_date,
-            c.name AS category_name
+            c.name AS category_name,
+            a.name AS account_name
         FROM expenses e
-        JOIN categories c ON e.category_id = c.id
+        LEFT JOIN categories c ON e.category_id = c.id
+        LEFT JOIN payment_accounts a ON e.account_id = a.id
         WHERE e.user_id = ?
-        ORDER BY e.expense_date DESC
+        ORDER BY e.expense_date DESC, e.id DESC
         LIMIT 5
     `;
 

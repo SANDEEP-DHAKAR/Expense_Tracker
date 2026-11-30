@@ -10,6 +10,7 @@ import {
   ReceiptText,
   Repeat,
   Sun,
+  WalletCards,
 } from "lucide-react";
 
 import { AuthContext } from "../context/AuthContextValue";
@@ -20,6 +21,7 @@ const navItems = [
   { label: "Income", path: "/incomes", icon: Banknote },
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
   { label: "Recurring", path: "/recurring", icon: Repeat },
+  { label: "Wallets", path: "/accounts", icon: WalletCards },
   { label: "Budgets", path: "/budgets", icon: PiggyBank },
   { label: "Categories", path: "/categories", icon: FolderKanban },
 ];
@@ -149,7 +151,7 @@ export default function MobileNavbar() {
       </div>
 
       {/* NAVIGATION */}
-      <nav className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+      <nav className="mt-4 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
         {navItems.map((item) => {
           const Icon = item.icon;
 

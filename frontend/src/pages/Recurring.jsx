@@ -28,6 +28,7 @@ import {
   secondaryButtonClass,
 } from "../components/ui/Primitives";
 import { PanelSkeleton } from "../components/ui/Skeleton";
+import { getAccounts } from "../api/accounts";
 import { getCategories } from "../api/categories";
 import {
   createRecurringExpense,
@@ -86,6 +87,7 @@ const getInitialForm = () => {
     title: "",
     amount: "",
     categoryId: "",
+    accountId: "",
     frequency: "monthly",
     intervalCount: "1",
     startDate: today,
@@ -110,6 +112,7 @@ export default function Recurring() {
     yearly_projection: 0,
   });
   const [categories, setCategories] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -127,9 +130,10 @@ export default function Recurring() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [recRes, catRes] = await Promise.all([
+      const [recRes, catRes, accRes] = await Promise.all([
         getRecurringExpenses(),
         getCategories(),
+        getAccounts().catch(() => ({ data: { data: { accounts: [] } } })),
       ]);
 
       const payload = recRes?.data?.data || {};
@@ -146,6 +150,7 @@ export default function Recurring() {
         }
       );
       setCategories(catRes?.data?.data || []);
+      setAccounts(accRes?.data?.data?.accounts || []);
     } catch (err) {
       console.error("LOAD RECURRING ERROR:", err);
       toast.error(
@@ -181,6 +186,7 @@ export default function Recurring() {
       title: item.title || "",
       amount: String(item.amount || ""),
       categoryId: item.category_id ? String(item.category_id) : "",
+      accountId: item.account_id ? String(item.account_id) : "",
       frequency: item.frequency || "monthly",
       intervalCount: String(item.interval_count || 1),
       startDate: item.start_date || new Date().toISOString().slice(0, 10),
@@ -224,6 +230,7 @@ export default function Recurring() {
       title: form.title.trim(),
       amount: numericAmount,
       categoryId: form.categoryId ? Number(form.categoryId) : null,
+      accountId: form.accountId ? Number(form.accountId) : null,
       frequency: form.frequency,
       intervalCount: numericInterval,
       startDate: form.startDate,
@@ -552,6 +559,26 @@ export default function Recurring() {
                   </select>
                 </div>
               </div>
+
+              {accounts.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Payment Account (Optional)
+                  </label>
+                  <select
+                    value={form.accountId}
+                    onChange={(e) => handleField("accountId", e.target.value)}
+                    className={`${controlClass} w-full`}
+                  >
+                    <option value="">No Wallet</option>
+                    {accounts.map((acc) => (
+                      <option key={acc.id} value={String(acc.id)}>
+                        {acc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -890,6 +917,11 @@ export default function Recurring() {
                                   <Tag size={11} />
                                   {item.category_name}
                                 </span>
+                                {item.account_name && (
+                                  <span className="inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 font-semibold text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300">
+                                    {item.account_name}
+                                  </span>
+                                )}
                                 <span className="inline-flex items-center gap-1">
                                   <Repeat size={11} />
                                   {formatFrequencyLabel(

@@ -10,6 +10,7 @@ const {
 } = require("../models/recurringModel");
 const { addExpense } = require("./expenseService");
 const { createNotification } = require("./notificationService");
+const { assertAccountOwnership } = require("./accountService");
 
 const MAX_CATCHUP_CYCLES_PER_SYNC = 24;
 
@@ -117,6 +118,9 @@ const formatRecurringRecord = (row, todayStr) => {
         user_id: row.user_id,
         category_id: row.category_id,
         category_name: row.category_name || "Uncategorized",
+        account_id: row.account_id || null,
+        account_name: row.account_name || null,
+        account_type: row.account_type || null,
         title: row.title,
         amount: Number(row.amount || 0),
         frequency: row.frequency,
@@ -178,6 +182,7 @@ const processDueRecurringExpenses = async (userId = null) => {
 
             await addExpense(item.user_id, {
                 categoryId: item.category_id,
+                accountId: item.account_id || null,
                 amount: Number(item.amount),
                 note: expenseNote,
                 expenseDate: currentDue,
@@ -239,6 +244,7 @@ const fetchRecurringDashboard = async (userId) => {
 const addRecurringRule = async (userId, data) => {
     const {
         categoryId,
+        accountId,
         title,
         amount,
         frequency = "monthly",
@@ -263,6 +269,8 @@ const addRecurringRule = async (userId, data) => {
     if (!amount || Number(amount) <= 0) throw createHttpError("Valid amount required", 400);
     if (!cleanStart) throw createHttpError("Valid startDate required", 400);
 
+    const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+
     let initialNextDue = nextDueDate ? toIsoDate(nextDueDate) : cleanStart;
     let initialLastLogged = null;
     let activeFlag = Boolean(isActive);
@@ -274,6 +282,7 @@ const addRecurringRule = async (userId, data) => {
 
         await addExpense(userId, {
             categoryId: categoryId || null,
+            accountId: verifiedAccountId,
             amount: Number(amount),
             note: expenseNote,
             expenseDate: cleanStart,
@@ -289,6 +298,7 @@ const addRecurringRule = async (userId, data) => {
     const result = await createRecurring({
         userId,
         categoryId: categoryId || null,
+        accountId: verifiedAccountId,
         title: cleanTitle,
         amount: Number(amount),
         frequency: cleanFreq,
@@ -318,9 +328,16 @@ const editRecurringRule = async (id, userId, data) => {
     const cleanStart = toIsoDate(data.startDate || existing.start_date);
     const cleanNextDue = toIsoDate(data.nextDueDate || existing.next_due_date);
     const cleanEnd = data.endDate ? toIsoDate(data.endDate) : null;
+    const verifiedAccountId =
+        data.accountId === undefined
+            ? existing.account_id
+            : data.accountId
+              ? await assertAccountOwnership(data.accountId, userId)
+              : null;
 
     await updateRecurring(id, userId, {
         categoryId: data.categoryId !== undefined ? data.categoryId : existing.category_id,
+        accountId: verifiedAccountId,
         title: cleanTitle,
         amount: Number(data.amount),
         frequency: cleanFreq,
@@ -380,6 +397,7 @@ const payRecurringNow = async (id, userId) => {
 
     await addExpense(userId, {
         categoryId: existing.category_id,
+        accountId: existing.account_id || null,
         amount: Number(existing.amount),
         note: expenseNote,
         expenseDate: todayStr,

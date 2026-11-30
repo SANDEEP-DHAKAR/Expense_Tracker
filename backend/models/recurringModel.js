@@ -3,6 +3,7 @@ const db = require("../config/db");
 const createRecurring = async ({
     userId,
     categoryId,
+    accountId,
     title,
     amount,
     frequency,
@@ -19,16 +20,17 @@ const createRecurring = async ({
 
     const query = `
         INSERT INTO recurring_expenses (
-            user_id, category_id, title, amount, frequency, interval_count,
+            user_id, category_id, account_id, title, amount, frequency, interval_count,
             start_date, next_due_date, last_logged_at, end_date,
             auto_log, is_active, note
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const [result] = await db.query(query, [
         userId,
         categoryId || null,
+        accountId || null,
         title,
         amount,
         frequency,
@@ -49,9 +51,10 @@ const getRecurringList = async (userId) => {
     await db.ensureFeatureTables?.();
 
     const query = `
-        SELECT r.*, c.name AS category_name
+        SELECT r.*, c.name AS category_name, a.name AS account_name, a.type AS account_type
         FROM recurring_expenses r
         LEFT JOIN categories c ON r.category_id = c.id
+        LEFT JOIN payment_accounts a ON r.account_id = a.id
         WHERE r.user_id = ?
         ORDER BY r.is_active DESC, r.next_due_date ASC, r.id DESC
     `;
@@ -64,9 +67,10 @@ const getRecurringById = async (id, userId) => {
     await db.ensureFeatureTables?.();
 
     const query = `
-        SELECT r.*, c.name AS category_name
+        SELECT r.*, c.name AS category_name, a.name AS account_name, a.type AS account_type
         FROM recurring_expenses r
         LEFT JOIN categories c ON r.category_id = c.id
+        LEFT JOIN payment_accounts a ON r.account_id = a.id
         WHERE r.id = ? AND r.user_id = ?
     `;
 
@@ -78,9 +82,10 @@ const getDueAutoRecurring = async (userId = null, todayStr) => {
     await db.ensureFeatureTables?.();
 
     let query = `
-        SELECT r.*, c.name AS category_name
+        SELECT r.*, c.name AS category_name, a.name AS account_name
         FROM recurring_expenses r
         LEFT JOIN categories c ON r.category_id = c.id
+        LEFT JOIN payment_accounts a ON r.account_id = a.id
         WHERE r.is_active = 1
           AND r.auto_log = 1
           AND r.next_due_date <= ?
@@ -134,6 +139,7 @@ const updateRecurring = async (
     userId,
     {
         categoryId,
+        accountId,
         title,
         amount,
         frequency,
@@ -151,6 +157,7 @@ const updateRecurring = async (
     const query = `
         UPDATE recurring_expenses
         SET category_id = ?,
+            account_id = ?,
             title = ?,
             amount = ?,
             frequency = ?,
@@ -166,6 +173,7 @@ const updateRecurring = async (
 
     const [result] = await db.query(query, [
         categoryId || null,
+        accountId || null,
         title,
         amount,
         frequency,

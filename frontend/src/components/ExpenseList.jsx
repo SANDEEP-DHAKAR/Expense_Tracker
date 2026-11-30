@@ -42,6 +42,7 @@ const SORT_OPTIONS = [
 export default function ExpenseList({
   expenses = [],
   categories = [],
+  accounts = [],
   refresh,
 }) {
   const [editingId, setEditingId] = useState(null);
@@ -51,6 +52,7 @@ export default function ExpenseList({
     amount: "",
     expenseDate: "",
     categoryId: "",
+    accountId: "",
   });
 
   const [loading, setLoading] = useState(false);
@@ -60,6 +62,7 @@ export default function ExpenseList({
   // Filters & sorting
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [minAmount, setMinAmount] = useState("");
@@ -77,7 +80,7 @@ export default function ExpenseList({
   useEffect(() => {
     setCurrentPage(1);
     setSelectedIds([]);
-  }, [search, categoryFilter, startDate, endDate, minAmount, maxAmount, sortOption]);
+  }, [search, categoryFilter, accountFilter, startDate, endDate, minAmount, maxAmount, sortOption]);
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this expense?")) return;
@@ -131,6 +134,8 @@ export default function ExpenseList({
       expenseDate: formatInputDate(expense.expense_date),
       categoryId:
         expense.category_id || expense.categoryId || "",
+      accountId:
+        expense.account_id ? String(expense.account_id) : "",
     });
   };
 
@@ -161,6 +166,7 @@ export default function ExpenseList({
         note: editData.note?.trim() || null,
         amount,
         expenseDate: editData.expenseDate,
+        accountId: editData.accountId ? Number(editData.accountId) : null,
         ...(editData.categoryId
           ? { categoryId: Number(editData.categoryId) }
           : {}),
@@ -172,6 +178,7 @@ export default function ExpenseList({
         amount: "",
         expenseDate: "",
         categoryId: "",
+        accountId: "",
       });
 
       toast.success("Expense updated");
@@ -233,17 +240,23 @@ export default function ExpenseList({
           expense.category ||
           ""
         ).toLowerCase();
+        const accountName = (expense.account_name || "").toLowerCase();
         const searchLower = search.trim().toLowerCase();
 
         const matchSearch =
           !searchLower ||
           note.includes(searchLower) ||
           categoryName.includes(searchLower) ||
+          accountName.includes(searchLower) ||
           String(expense.amount || "").includes(searchLower);
 
         const matchCategory =
           !categoryFilter ||
           String(expense.category_id) === String(categoryFilter);
+
+        const matchAccount =
+          !accountFilter ||
+          String(expense.account_id) === String(accountFilter);
 
         const expenseFormattedDate = formatInputDate(expense.expense_date);
         const matchStart = !startDate || expenseFormattedDate >= startDate;
@@ -256,6 +269,7 @@ export default function ExpenseList({
         return (
           matchSearch &&
           matchCategory &&
+          matchAccount &&
           matchStart &&
           matchEnd &&
           matchMin &&
@@ -281,6 +295,7 @@ export default function ExpenseList({
     expenses,
     search,
     categoryFilter,
+    accountFilter,
     startDate,
     endDate,
     minAmount,
@@ -343,12 +358,13 @@ export default function ExpenseList({
   ).length;
 
   const hasActiveFilters = Boolean(
-    search || categoryFilter || advancedFilterCount > 0
+    search || categoryFilter || accountFilter || advancedFilterCount > 0
   );
 
   const clearFilters = () => {
     setSearch("");
     setCategoryFilter("");
+    setAccountFilter("");
     setStartDate("");
     setEndDate("");
     setMinAmount("");
@@ -367,6 +383,7 @@ export default function ExpenseList({
       const res = await exportExpenses({
         ...(search.trim() ? { search: search.trim() } : {}),
         ...(categoryFilter ? { categoryId: categoryFilter } : {}),
+        ...(accountFilter ? { accountId: accountFilter } : {}),
         ...(startDate ? { startDate } : {}),
         ...(endDate ? { endDate } : {}),
         ...(minAmount !== "" ? { minAmount } : {}),
@@ -504,6 +521,22 @@ export default function ExpenseList({
                 {categories.map((cat) => (
                   <option key={cat.id} value={String(cat.id)}>
                     {cat.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Account Dropdown Filter */}
+            {accounts.length > 0 && (
+              <select
+                value={accountFilter}
+                onChange={(e) => setAccountFilter(e.target.value)}
+                className={`h-10 min-w-[135px] rounded-2xl border-emerald-200/70 bg-white/90 px-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
+              >
+                <option value="">All Wallets</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={String(acc.id)}>
+                    {acc.name}
                   </option>
                 ))}
               </select>
@@ -763,22 +796,40 @@ export default function ExpenseList({
                           />
                         </td>
 
-                        {/* EDIT CATEGORY */}
+                        {/* EDIT CATEGORY & ACCOUNT */}
                         <td className="px-4 py-4">
-                          <select
-                            value={editData.categoryId}
-                            onChange={(e) =>
-                              handleChange("categoryId", e.target.value)
-                            }
-                            className={`w-full rounded-xl border-emerald-200 bg-white px-3 py-2 text-sm dark:border-emerald-900/40 dark:bg-slate-900 ${controlClass}`}
-                          >
-                            <option value="">Select Category</option>
-                            {categories.map((cat) => (
-                              <option key={cat.id} value={cat.id}>
-                                {cat.name}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="space-y-1.5">
+                            <select
+                              value={editData.categoryId}
+                              onChange={(e) =>
+                                handleChange("categoryId", e.target.value)
+                              }
+                              className={`w-full rounded-xl border-emerald-200 bg-white px-3 py-2 text-sm dark:border-emerald-900/40 dark:bg-slate-900 ${controlClass}`}
+                            >
+                              <option value="">Select Category</option>
+                              {categories.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.name}
+                                </option>
+                              ))}
+                            </select>
+                            {accounts.length > 0 && (
+                              <select
+                                value={editData.accountId}
+                                onChange={(e) =>
+                                  handleChange("accountId", e.target.value)
+                                }
+                                className={`w-full rounded-xl border-emerald-200 bg-white px-3 py-1.5 text-xs dark:border-emerald-900/40 dark:bg-slate-900 ${controlClass}`}
+                              >
+                                <option value="">No Wallet</option>
+                                {accounts.map((acc) => (
+                                  <option key={acc.id} value={String(acc.id)}>
+                                    {acc.name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                         </td>
 
                         {/* EDIT DATE */}
@@ -873,12 +924,19 @@ export default function ExpenseList({
 
                       {/* CATEGORY */}
                       <td className="px-4 py-4">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          <Tag size={11} />
-                          {expense.category_name ||
-                            expense.category ||
-                            "Uncategorized"}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            <Tag size={11} />
+                            {expense.category_name ||
+                              expense.category ||
+                              "Uncategorized"}
+                          </span>
+                          {expense.account_name && (
+                            <span className="inline-flex items-center rounded-full border border-cyan-200/70 bg-cyan-50 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-700 dark:border-cyan-900/40 dark:bg-cyan-950/40 dark:text-cyan-300">
+                              {expense.account_name}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* DATE */}
@@ -999,6 +1057,28 @@ export default function ExpenseList({
                       </select>
                     </div>
 
+                    {accounts.length > 0 && (
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Payment Account
+                        </label>
+                        <select
+                          value={editData.accountId}
+                          onChange={(e) =>
+                            handleChange("accountId", e.target.value)
+                          }
+                          className={`w-full rounded-xl bg-white px-3 py-2 text-sm dark:bg-slate-900 ${controlClass}`}
+                        >
+                          <option value="">No Wallet</option>
+                          {accounts.map((acc) => (
+                            <option key={acc.id} value={String(acc.id)}>
+                              {acc.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
                     <div className="flex justify-end gap-2 pt-1">
                       <button
                         type="button"
@@ -1050,6 +1130,11 @@ export default function ExpenseList({
                               expense.category ||
                               "Uncategorized"}
                           </span>
+                          {expense.account_name && (
+                            <span className="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 font-medium text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300">
+                              {expense.account_name}
+                            </span>
+                          )}
                           <span>•</span>
                           <span>{formatDate(expense.expense_date)}</span>
                         </div>

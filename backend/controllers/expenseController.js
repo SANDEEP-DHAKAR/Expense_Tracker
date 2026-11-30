@@ -101,6 +101,7 @@ const exportExpenses = async (req, res) => {
             'Amount',
             'Note',
             'Category',
+            'Payment Account',
             'Expense Date',
             'Created At'
         ];
@@ -110,6 +111,7 @@ const exportExpenses = async (req, res) => {
             row.amount,
             row.note || '',
             row.category_name || '',
+            row.account_name || '',
             row.expense_date ? row.expense_date.toISOString().slice(0, 10) : '',
             row.created_at ? new Date(row.created_at).toISOString() : ''
         ]);

@@ -10,6 +10,7 @@ const {
     processDueRecurringExpenses,
     fetchRecurringOverviewOnly,
 } = require('../services/recurringService');
+const { fetchAccountsOverview } = require('../services/accountService');
 
 // 🧾 Dashboard Controller
 const getDashboard = async (req, res) => {
@@ -26,14 +27,16 @@ const getDashboard = async (req, res) => {
             recent,
             monthlyGraph,
             budgetStatus,
-            recurringOverview
+            recurringOverview,
+            accountsOverview
         ] = await Promise.all([
             getDashboardSummary(userId),
             getCategoryBreakdown(userId),
             getRecentExpenses(userId),
             getMonthlyData(userId),
             getBudgetStatus(userId),
-            fetchRecurringOverviewOnly(userId).catch(() => ({ items: [], summary: {} }))
+            fetchRecurringOverviewOnly(userId).catch(() => ({ items: [], summary: {} })),
+            fetchAccountsOverview(userId).catch(() => ({ accounts: [], summary: {} }))
         ]);
 
         const upcomingRecurring = (recurringOverview?.items || [])
@@ -65,7 +68,8 @@ const getDashboard = async (req, res) => {
                 amount: Number(item.amount),
                 note: item.note,
                 date: item.expense_date,
-                category: item.category_name
+                category: item.category_name || "Uncategorized",
+                account: item.account_name || null
             })),
 
             // 📈 MONTHLY GRAPH (EXPENSE, INCOME, BUDGET & CASHFLOW)
@@ -85,6 +89,12 @@ const getDashboard = async (req, res) => {
             recurring: {
                 summary: recurringOverview?.summary || {},
                 upcoming: upcomingRecurring
+            },
+
+            // 💳 PAYMENT ACCOUNTS & WALLETS
+            accounts: {
+                summary: accountsOverview?.summary || {},
+                items: accountsOverview?.accounts || []
             }
         });
 

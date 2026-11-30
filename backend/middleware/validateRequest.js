@@ -170,6 +170,61 @@ const validateRecurringBody = (req, res, next) => {
     return next();
 };
 
+const ALLOWED_ACCOUNT_TYPES = ["cash", "upi", "bank", "credit_card", "wallet"];
+
+const validateAccountBody = (req, res, next) => {
+    const { name, type, openingBalance, creditLimit } = req.body || {};
+    const errors = [];
+
+    if (!name || typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+        errors.push("Account name is required and must be up to 80 characters");
+    }
+    if (!type || !ALLOWED_ACCOUNT_TYPES.includes(String(type).toLowerCase())) {
+        errors.push("type must be one of cash, upi, bank, credit_card, wallet");
+    }
+    if (openingBalance !== undefined && openingBalance !== "" && Number.isNaN(Number(openingBalance))) {
+        errors.push("openingBalance must be a valid number");
+    }
+    if (
+        creditLimit !== undefined &&
+        creditLimit !== null &&
+        creditLimit !== "" &&
+        (Number.isNaN(Number(creditLimit)) || Number(creditLimit) <= 0)
+    ) {
+        errors.push("creditLimit must be a positive number");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateTransferBody = (req, res, next) => {
+    const { fromAccountId, toAccountId, amount, transferDate, note } = req.body || {};
+    const errors = [];
+
+    if (!fromAccountId || !Number.isInteger(Number(fromAccountId)) || Number(fromAccountId) <= 0) {
+        errors.push("fromAccountId must be a valid positive integer");
+    }
+    if (!toAccountId || !Number.isInteger(Number(toAccountId)) || Number(toAccountId) <= 0) {
+        errors.push("toAccountId must be a valid positive integer");
+    }
+    if (fromAccountId && toAccountId && Number(fromAccountId) === Number(toAccountId)) {
+        errors.push("Source and destination accounts must be different");
+    }
+    if (amount === undefined || Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+        errors.push("amount must be a positive number");
+    }
+    if (!transferDate || typeof transferDate !== "string" || !isoDateRegex.test(transferDate)) {
+        errors.push("transferDate must be in YYYY-MM-DD format");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be a string up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 const validateNumericIdParam = (paramKey) => (req, res, next) => {
     const value = req.params?.[paramKey];
     if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
@@ -219,6 +274,8 @@ module.exports = {
     validateBudgetBody,
     validateCategoryBudgetBody,
     validateRecurringBody,
+    validateAccountBody,
+    validateTransferBody,
     validateNumericIdParam,
     validateBulkDeleteBody,
 };

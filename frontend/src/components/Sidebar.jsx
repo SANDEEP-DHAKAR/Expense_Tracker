@@ -10,6 +10,7 @@ import {
   ReceiptText,
   Repeat,
   Sun,
+  WalletCards,
 } from "lucide-react";
 
 import { AuthContext } from "../context/AuthContextValue";
@@ -35,6 +36,11 @@ const navItems = [
     label: "Recurring",
     path: "/recurring",
     icon: Repeat,
+  },
+  {
+    label: "Wallets",
+    path: "/accounts",
+    icon: WalletCards,
   },
   {
     label: "Budgets",

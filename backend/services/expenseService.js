@@ -12,10 +12,11 @@ const {
 
 const { createNotification } = require("./notificationService");
 const { checkCategoryBudgetAlerts } = require("./budgetService");
+const { assertAccountOwnership } = require("./accountService");
 
 // ➕ ADD EXPENSE (WITH BUDGET ALERTS)
 const addExpense = async (userId, data) => {
-    const { categoryId, amount, note, expenseDate } = data;
+    const { categoryId, accountId, amount, note, expenseDate } = data;
 
     // ✅ VALIDATION
     if (!amount || Number(amount) <= 0) {
@@ -30,12 +31,15 @@ const addExpense = async (userId, data) => {
         throw error;
     }
 
+    const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+
     const result = await createExpense(
         userId,
         categoryId || null,
         amount,
         note || null,
-        expenseDate
+        expenseDate,
+        verifiedAccountId
     );
 
     const monthKey = expenseDate.slice(0, 7);
@@ -136,7 +140,7 @@ const fetchExpensesByCategory = async (userId, categoryId) => {
 
 // ✏️ UPDATE EXPENSE
 const editExpense = async (id, userId, data) => {
-    const { categoryId, amount, note, expenseDate } = data;
+    const { categoryId, accountId, amount, note, expenseDate } = data;
 
     if (!id) {
         const error = new Error("Expense ID required");
@@ -156,13 +160,21 @@ const editExpense = async (id, userId, data) => {
         throw error;
     }
 
+    const verifiedAccountId =
+        accountId === undefined
+            ? undefined
+            : accountId
+              ? await assertAccountOwnership(accountId, userId)
+              : null;
+
     const result = await updateExpense(
         id,
         userId,
         categoryId || null,
         amount,
         note || null,
-        expenseDate
+        expenseDate,
+        verifiedAccountId
     );
 
     if (result.affectedRows === 0) {

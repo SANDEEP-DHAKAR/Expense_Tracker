@@ -5,29 +5,34 @@ const ALLOWED_SORT_FIELDS = ["income_date", "amount", "created_at"];
 /**
  * Build reusable WHERE clauses and bound params for income queries.
  */
-const buildIncomeFilters = (userId, { startDate, endDate, search, source } = {}) => {
-    const clauses = ["user_id = ?"];
+const buildIncomeFilters = (userId, { startDate, endDate, search, source, accountId } = {}) => {
+    const clauses = ["i.user_id = ?"];
     const params = [userId];
 
     if (source) {
-        clauses.push("source = ?");
+        clauses.push("i.source = ?");
         params.push(source);
     }
 
+    if (accountId) {
+        clauses.push("i.account_id = ?");
+        params.push(accountId);
+    }
+
     if (search) {
-        clauses.push("(note LIKE ? OR source LIKE ?)");
+        clauses.push("(i.note LIKE ? OR i.source LIKE ?)");
         const searchValue = `%${search}%`;
         params.push(searchValue, searchValue);
     }
 
     if (startDate && endDate) {
-        clauses.push("income_date BETWEEN ? AND ?");
+        clauses.push("i.income_date BETWEEN ? AND ?");
         params.push(startDate, endDate);
     } else if (startDate) {
-        clauses.push("income_date >= ?");
+        clauses.push("i.income_date >= ?");
         params.push(startDate);
     } else if (endDate) {
-        clauses.push("income_date <= ?");
+        clauses.push("i.income_date <= ?");
         params.push(endDate);
     }
 
@@ -37,14 +42,15 @@ const buildIncomeFilters = (userId, { startDate, endDate, search, source } = {})
     };
 };
 
-const createIncome = async (userId, source, amount, note, incomeDate) => {
+const createIncome = async (userId, source, amount, note, incomeDate, accountId = null) => {
     await db.ensureFeatureTables?.();
     const query = `
-        INSERT INTO incomes (user_id, source, amount, note, income_date)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO incomes (user_id, account_id, source, amount, note, income_date)
+        VALUES (?, ?, ?, ?, ?, ?)
     `;
     const [result] = await db.query(query, [
         userId,
+        accountId || null,
         source,
         amount,
         note,
@@ -60,6 +66,7 @@ const getIncomes = async (
         endDate,
         search,
         source,
+        accountId,
         page = 1,
         limit = 10,
         sortBy = "income_date",
@@ -77,18 +84,20 @@ const getIncomes = async (
         endDate,
         search,
         source,
+        accountId,
     });
 
     const query = `
-        SELECT *
-        FROM incomes
+        SELECT i.*, a.name AS account_name, a.type AS account_type
+        FROM incomes i
+        LEFT JOIN payment_accounts a ON i.account_id = a.id
         WHERE ${whereSql}
-        ORDER BY ${sortField} ${sortOrder}, id DESC
+        ORDER BY i.${sortField} ${sortOrder}, i.id DESC
         LIMIT ? OFFSET ?
     `;
     const countQuery = `
         SELECT COUNT(*) AS total
-        FROM incomes
+        FROM incomes i
         WHERE ${whereSql}
     `;
 
@@ -110,10 +119,12 @@ const getIncomesForExport = async (
         endDate,
         search,
         source,
+        accountId,
         sortBy = "income_date",
         order = "desc",
     } = {}
 ) => {
+    await db.ensureFeatureTables?.();
     const sortField = ALLOWED_SORT_FIELDS.includes(sortBy) ? sortBy : "income_date";
     const sortOrder = String(order).toLowerCase() === "asc" ? "ASC" : "DESC";
 
@@ -122,13 +133,15 @@ const getIncomesForExport = async (
         endDate,
         search,
         source,
+        accountId,
     });
 
     const query = `
-        SELECT *
-        FROM incomes
+        SELECT i.*, a.name AS account_name
+        FROM incomes i
+        LEFT JOIN payment_accounts a ON i.account_id = a.id
         WHERE ${whereSql}
-        ORDER BY ${sortField} ${sortOrder}, id DESC
+        ORDER BY i.${sortField} ${sortOrder}, i.id DESC
         LIMIT 10000
     `;
 
@@ -166,13 +179,18 @@ const getIncomeSummary = async (userId) => {
     };
 };
 
-const updateIncome = async (id, userId, source, amount, note, incomeDate) => {
+const updateIncome = async (id, userId, source, amount, note, incomeDate, accountId) => {
+    await db.ensureFeatureTables?.();
     const updates = [];
     const params = [];
 
     if (source !== undefined) {
         updates.push("source = ?");
         params.push(source);
+    }
+    if (accountId !== undefined) {
+        updates.push("account_id = ?");
+        params.push(accountId);
     }
     if (amount !== undefined) {
         updates.push("amount = ?");

@@ -7,6 +7,7 @@ import Dashboard from "../pages/Dashboard";
 import Expenses from "../pages/Expenses";
 import Incomes from "../pages/Incomes";
 import Recurring from "../pages/Recurring";
+import Accounts from "../pages/Accounts";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
@@ -97,6 +98,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute>
               <Recurring />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/accounts"
+          element={
+            <ProtectedRoute>
+              <Accounts />
             </ProtectedRoute>
           }
         />

@@ -25,6 +25,7 @@ import {
   secondaryButtonClass,
 } from "../components/ui/Primitives";
 import { PanelSkeleton } from "../components/ui/Skeleton";
+import { getAccounts } from "../api/accounts";
 import {
   addIncome,
   deleteIncome,
@@ -59,6 +60,7 @@ const SOURCE_BADGE_MAP = {
 
 export default function Incomes() {
   const [incomes, setIncomes] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [summary, setSummary] = useState({
     total_income: 0,
     monthly_income: 0,
@@ -72,6 +74,7 @@ export default function Incomes() {
   // Add form state
   const [source, setSource] = useState("Salary");
   const [customSource, setCustomSource] = useState("");
+  const [accountId, setAccountId] = useState("");
   const [amount, setAmount] = useState("");
   const [incomeDate, setIncomeDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -81,6 +84,7 @@ export default function Incomes() {
   // Filters & pagination
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
@@ -89,6 +93,7 @@ export default function Incomes() {
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({
     source: "",
+    accountId: "",
     amount: "",
     incomeDate: "",
     note: "",
@@ -98,11 +103,13 @@ export default function Incomes() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [listRes, summaryRes] = await Promise.all([
+      const [listRes, summaryRes, accountsRes] = await Promise.all([
         getIncomes({ limit: 1000 }),
         getIncomeSummary(),
+        getAccounts().catch(() => ({ data: { data: { accounts: [] } } })),
       ]);
       setIncomes(listRes?.data?.data || []);
+      setAccounts(accountsRes?.data?.data?.accounts || []);
       setSummary(
         summaryRes?.data?.data || {
           total_income: 0,
@@ -125,7 +132,7 @@ export default function Incomes() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, sourceFilter, dateFilter]);
+  }, [search, sourceFilter, accountFilter, dateFilter]);
 
   const handleAdd = async (event) => {
     event.preventDefault();
@@ -151,6 +158,7 @@ export default function Incomes() {
       setSubmitting(true);
       await addIncome({
         source: resolvedSource,
+        ...(accountId ? { accountId: Number(accountId) } : {}),
         amount: Number(amount),
         incomeDate,
         note: note.trim() || null,
@@ -159,6 +167,7 @@ export default function Incomes() {
       setAmount("");
       setNote("");
       setCustomSource("");
+      setAccountId("");
       setIncomeDate(new Date().toISOString().slice(0, 10));
       toast.success("Income added successfully");
       await loadData();
@@ -174,6 +183,7 @@ export default function Incomes() {
     setEditingId(income.id);
     setEditData({
       source: income.source || "Salary",
+      accountId: income.account_id ? String(income.account_id) : "",
       amount: income.amount !== undefined ? String(income.amount) : "",
       incomeDate: formatInputDate(income.income_date),
       note: income.note || "",
@@ -199,6 +209,7 @@ export default function Incomes() {
       setSavingEdit(true);
       await updateIncome(editingId, {
         source: editData.source.trim(),
+        accountId: editData.accountId ? Number(editData.accountId) : null,
         amount: parsedAmount,
         incomeDate: editData.incomeDate,
         note: editData.note?.trim() || null,
@@ -232,6 +243,7 @@ export default function Incomes() {
       const res = await exportIncomes({
         ...(search.trim() ? { search: search.trim() } : {}),
         ...(sourceFilter ? { source: sourceFilter } : {}),
+        ...(accountFilter ? { accountId: accountFilter } : {}),
         ...(dateFilter ? { startDate: dateFilter, endDate: dateFilter } : {}),
       });
       const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
@@ -266,13 +278,16 @@ export default function Incomes() {
       const matchesSearch =
         !q ||
         (item.source || "").toLowerCase().includes(q) ||
+        (item.account_name || "").toLowerCase().includes(q) ||
         (item.note || "").toLowerCase().includes(q);
       const matchesSource = !sourceFilter || item.source === sourceFilter;
+      const matchesAccount =
+        !accountFilter || String(item.account_id) === String(accountFilter);
       const matchesDate =
         !dateFilter || formatInputDate(item.income_date) === dateFilter;
-      return matchesSearch && matchesSource && matchesDate;
+      return matchesSearch && matchesSource && matchesAccount && matchesDate;
     });
-  }, [incomes, search, sourceFilter, dateFilter]);
+  }, [incomes, search, sourceFilter, accountFilter, dateFilter]);
 
   const filteredTotal = useMemo(
     () =>
@@ -459,6 +474,26 @@ export default function Incomes() {
                 />
               </div>
 
+              {accounts.length > 0 && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Credit To Account (Optional)
+                  </label>
+                  <select
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    className={`${controlClass} w-full`}
+                  >
+                    <option value="">No Wallet</option>
+                    {accounts.map((acc) => (
+                      <option key={acc.id} value={String(acc.id)}>
+                        {acc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Date Received
@@ -547,6 +582,21 @@ export default function Incomes() {
                       ))}
                     </select>
 
+                    {accounts.length > 0 && (
+                      <select
+                        value={accountFilter}
+                        onChange={(e) => setAccountFilter(e.target.value)}
+                        className={controlClass}
+                      >
+                        <option value="">All Wallets</option>
+                        {accounts.map((acc) => (
+                          <option key={acc.id} value={String(acc.id)}>
+                            {acc.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
                     <input
                       type="date"
                       value={dateFilter}
@@ -554,12 +604,13 @@ export default function Incomes() {
                       className={controlClass}
                     />
 
-                    {(search || sourceFilter || dateFilter) && (
+                    {(search || sourceFilter || accountFilter || dateFilter) && (
                       <button
                         type="button"
                         onClick={() => {
                           setSearch("");
                           setSourceFilter("");
+                          setAccountFilter("");
                           setDateFilter("");
                         }}
                         className={secondaryButtonClass}
@@ -647,6 +698,25 @@ export default function Incomes() {
                                 placeholder="Note"
                                 className={controlClass}
                               />
+                              {accounts.length > 0 && (
+                                <select
+                                  value={editData.accountId}
+                                  onChange={(e) =>
+                                    setEditData((prev) => ({
+                                      ...prev,
+                                      accountId: e.target.value,
+                                    }))
+                                  }
+                                  className={`${controlClass} sm:col-span-2 lg:col-span-4`}
+                                >
+                                  <option value="">No Wallet</option>
+                                  {accounts.map((acc) => (
+                                    <option key={acc.id} value={String(acc.id)}>
+                                      {acc.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
                             </div>
                             <div className="mt-3 flex justify-end gap-2">
                               <button
@@ -683,6 +753,11 @@ export default function Incomes() {
                               >
                                 {item.source}
                               </span>
+                              {item.account_name && (
+                                <span className="inline-flex items-center rounded-full border border-cyan-200/70 bg-cyan-50 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-700 dark:border-cyan-900/40 dark:bg-cyan-950/40 dark:text-cyan-300">
+                                  {item.account_name}
+                                </span>
+                              )}
                               <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <Calendar size={12} />
                                 {formatDate(item.income_date)}

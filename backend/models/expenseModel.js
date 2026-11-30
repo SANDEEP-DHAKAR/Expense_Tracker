@@ -1,15 +1,17 @@
 const db = require('../config/db');
 
 // ➕ CREATE EXPENSE
-const createExpense = async (userId, categoryId, amount, note, expenseDate) => {
+const createExpense = async (userId, categoryId, amount, note, expenseDate, accountId = null) => {
+    await db.ensureFeatureTables?.();
     const query = `
-        INSERT INTO expenses (user_id, category_id, amount, note, expense_date)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO expenses (user_id, category_id, account_id, amount, note, expense_date)
+        VALUES (?, ?, ?, ?, ?, ?)
     `;
 
     const [result] = await db.query(query, [
         userId,
         categoryId,
+        accountId || null,
         amount,
         note,
         expenseDate
@@ -28,12 +30,14 @@ const getExpenses = async (
         maxAmount,
         search,
         categoryId,
+        accountId,
         page = 1,
         limit = 10,
         sortBy = 'expense_date',
         order = 'desc'
     }
 ) => {
+    await db.ensureFeatureTables?.();
     const offset = (Number(page) > 1 ? Number(page) - 1 : 0) * Number(limit);
     const pageSize = Math.min(Math.max(Number(limit) || 10, 1), 1000);
 
@@ -42,9 +46,10 @@ const getExpenses = async (
     const sortOrder = order.toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
     let query = `
-        SELECT e.*, c.name AS category_name
+        SELECT e.*, c.name AS category_name, a.name AS account_name, a.type AS account_type
         FROM expenses e
         LEFT JOIN categories c ON e.category_id = c.id
+        LEFT JOIN payment_accounts a ON e.account_id = a.id
         WHERE e.user_id = ?
     `;
 
@@ -64,11 +69,18 @@ const getExpenses = async (
         countParams.push(categoryId);
     }
 
+    if (accountId) {
+        query += ` AND e.account_id = ?`;
+        countQuery += ` AND e.account_id = ?`;
+        params.push(accountId);
+        countParams.push(accountId);
+    }
+
     if (search) {
-        query += ` AND (e.note LIKE ? OR c.name LIKE ?)`;
+        query += ` AND (e.note LIKE ? OR c.name LIKE ? OR a.name LIKE ?)`;
         countQuery += ` AND (e.note LIKE ? OR EXISTS (SELECT 1 FROM categories c2 WHERE c2.id = e.category_id AND c2.name LIKE ?))`;
         const searchValue = `%${search}%`;
-        params.push(searchValue, searchValue);
+        params.push(searchValue, searchValue, searchValue);
         countParams.push(searchValue, searchValue);
     }
 
@@ -126,18 +138,21 @@ const getExpensesForExport = async (
         maxAmount,
         search,
         categoryId,
+        accountId,
         sortBy = 'expense_date',
         order = 'desc'
     }
 ) => {
+    await db.ensureFeatureTables?.();
     const allowedSortFields = ['expense_date', 'amount', 'created_at'];
     const sortField = allowedSortFields.includes(sortBy) ? sortBy : 'expense_date';
     const sortOrder = order.toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
     let query = `
-        SELECT e.*, c.name AS category_name
+        SELECT e.*, c.name AS category_name, a.name AS account_name
         FROM expenses e
         LEFT JOIN categories c ON e.category_id = c.id
+        LEFT JOIN payment_accounts a ON e.account_id = a.id
         WHERE e.user_id = ?
     `;
 
@@ -148,10 +163,15 @@ const getExpensesForExport = async (
         params.push(categoryId);
     }
 
+    if (accountId) {
+        query += ` AND e.account_id = ?`;
+        params.push(accountId);
+    }
+
     if (search) {
-        query += ` AND (e.note LIKE ? OR c.name LIKE ?)`;
+        query += ` AND (e.note LIKE ? OR c.name LIKE ? OR a.name LIKE ?)`;
         const searchValue = `%${search}%`;
-        params.push(searchValue, searchValue);
+        params.push(searchValue, searchValue, searchValue);
     }
 
     if (minAmount !== undefined && minAmount !== '' && !Number.isNaN(Number(minAmount))) {
@@ -196,7 +216,8 @@ const getExpensesByCategory = async (userId, categoryId) => {
 };
 
 // ✏️ UPDATE EXPENSE
-const updateExpense = async (id, userId, categoryId, amount, note, expenseDate) => {
+const updateExpense = async (id, userId, categoryId, amount, note, expenseDate, accountId) => {
+    await db.ensureFeatureTables?.();
     let query = `UPDATE expenses SET `;
     const params = [];
     const updates = [];
@@ -204,6 +225,11 @@ const updateExpense = async (id, userId, categoryId, amount, note, expenseDate) 
     if (categoryId !== undefined) {
         updates.push(`category_id = ?`);
         params.push(categoryId);
+    }
+
+    if (accountId !== undefined) {
+        updates.push(`account_id = ?`);
+        params.push(accountId);
     }
 
     if (amount !== undefined) {

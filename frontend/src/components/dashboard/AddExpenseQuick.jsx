@@ -14,13 +14,20 @@ const QUICK_SUGGESTIONS = [
 ];
 
 export default function AddExpenseQuick() {
-  const { refresh, categories = [] } = useDashboard();
+  const { refresh, categories = [], summary } = useDashboard();
+  const accounts = summary?.accounts?.items || [];
+  const defaultAccountId =
+    accounts.find((a) => a.is_default)?.id || accounts[0]?.id || "";
 
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [accountId, setAccountId] = useState(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(false);
+
+  const effectiveAccountId =
+    accountId !== null ? accountId : defaultAccountId ? String(defaultAccountId) : "";
 
   const handleSuggestionClick = (suggestion) => {
     setTitle(suggestion.note);
@@ -59,6 +66,7 @@ export default function AddExpenseQuick() {
         amount: numAmount,
         expenseDate: date,
         categoryId: Number(categoryId),
+        ...(effectiveAccountId ? { accountId: Number(effectiveAccountId) } : {}),
         note: title.trim(),
       });
 
@@ -179,23 +187,45 @@ export default function AddExpenseQuick() {
           </div>
         </div>
 
-        {/* 3. CATEGORY */}
-        <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-            Category
-          </label>
-          <select
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-3 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
-          >
-            <option value="">Select Category</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+        {/* 3. CATEGORY & PAYMENT ACCOUNT */}
+        <div className={accounts.length > 0 ? "grid grid-cols-2 gap-2.5" : ""}>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+              Category
+            </label>
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-3 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
+            >
+              <option value="">Select Category</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {accounts.length > 0 && (
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Payment Mode
+              </label>
+              <select
+                value={effectiveAccountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-3 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
+              >
+                <option value="">No Wallet</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={String(acc.id)}>
+                    {acc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* 4. SUBMIT BUTTON */}

@@ -8,12 +8,14 @@ import ExpenseList from "../components/ExpenseList";
 import { PanelSkeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/Primitives";
 
+import { getAccounts } from "../api/accounts";
 import { getCategories } from "../api/categories";
 import { getExpenses } from "../api/expenses";
 
 export default function Expenses() {
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // FETCH DATA (safe + optimized)
@@ -21,13 +23,15 @@ export default function Expenses() {
     setLoading(true);
 
     try {
-      const [expenseRes, categoryRes] = await Promise.all([
+      const [expenseRes, categoryRes, accountRes] = await Promise.all([
         getExpenses({ limit: 1000 }),
         getCategories(),
+        getAccounts().catch(() => ({ data: { data: { accounts: [] } } })),
       ]);
 
       setExpenses(expenseRes?.data?.data || []);
       setCategories(categoryRes?.data?.data || []);
+      setAccounts(accountRes?.data?.data?.accounts || []);
     } catch (err) {
       console.error("FETCH EXPENSES ERROR:", err);
 
@@ -46,14 +50,16 @@ export default function Expenses() {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [expenseRes, categoryRes] = await Promise.all([
+        const [expenseRes, categoryRes, accountRes] = await Promise.all([
           getExpenses({ limit: 1000 }),
           getCategories(),
+          getAccounts().catch(() => ({ data: { data: { accounts: [] } } })),
         ]);
 
         if (!mounted) return;
         setExpenses(expenseRes?.data?.data || []);
         setCategories(categoryRes?.data?.data || []);
+        setAccounts(accountRes?.data?.data?.accounts || []);
       } catch (err) {
         if (mounted) {
           toast.error(
@@ -96,6 +102,7 @@ export default function Expenses() {
             <AddExpense
               refresh={fetchExpenses}
               categories={categories}
+              accounts={accounts}
               compact
             />
           </div>
@@ -110,6 +117,7 @@ export default function Expenses() {
               <ExpenseList
                 expenses={expenses}
                 categories={categories}
+                accounts={accounts}
                 refresh={fetchExpenses}
               />
             )}

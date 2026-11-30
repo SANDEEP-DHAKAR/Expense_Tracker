@@ -6,6 +6,7 @@ const {
     updateIncome,
     deleteIncome,
 } = require("../models/incomeModel");
+const { assertAccountOwnership } = require("./accountService");
 
 const createHttpError = (message, status = 400) => {
     const error = new Error(message);
@@ -14,7 +15,7 @@ const createHttpError = (message, status = 400) => {
 };
 
 const addIncome = async (userId, data) => {
-    const { source, amount, note, incomeDate } = data;
+    const { source, accountId, amount, note, incomeDate } = data;
 
     if (!source || !String(source).trim()) {
         throw createHttpError("Income source required", 400);
@@ -26,12 +27,15 @@ const addIncome = async (userId, data) => {
         throw createHttpError("Income date required", 400);
     }
 
+    const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+
     const result = await createIncome(
         userId,
         String(source).trim(),
         Number(amount),
         note ? String(note).trim() : null,
-        incomeDate
+        incomeDate,
+        verifiedAccountId
     );
 
     return {
@@ -66,7 +70,7 @@ const exportIncomes = async (userId, query) => {
 };
 
 const editIncome = async (id, userId, data) => {
-    const { source, amount, note, incomeDate } = data;
+    const { source, accountId, amount, note, incomeDate } = data;
 
     if (!id) {
         throw createHttpError("Income ID required", 400);
@@ -81,13 +85,21 @@ const editIncome = async (id, userId, data) => {
         throw createHttpError("Income date required", 400);
     }
 
+    const verifiedAccountId =
+        accountId === undefined
+            ? undefined
+            : accountId
+              ? await assertAccountOwnership(accountId, userId)
+              : null;
+
     const result = await updateIncome(
         id,
         userId,
         String(source).trim(),
         Number(amount),
         note ? String(note).trim() : null,
-        incomeDate
+        incomeDate,
+        verifiedAccountId
     );
 
     if (result.affectedRows === 0) {

@@ -60,6 +60,7 @@ const exportIncomes = async (req, res) => {
         const header = [
             "Income ID",
             "Source",
+            "Account",
             "Amount",
             "Note",
             "Income Date",
@@ -69,6 +70,7 @@ const exportIncomes = async (req, res) => {
         const rows = data.map((row) => [
             row.id,
             row.source || "",
+            row.account_name || "",
             row.amount,
             row.note || "",
             row.income_date ? new Date(row.income_date).toISOString().slice(0, 10) : "",

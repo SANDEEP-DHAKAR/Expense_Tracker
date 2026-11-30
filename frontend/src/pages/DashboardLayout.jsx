@@ -8,6 +8,7 @@ import Header from "../components/dashboard/Header";
 import RecentTransactions from "../components/dashboard/RecentTransactions";
 import StatsCards from "../components/dashboard/StatsCards";
 import UpcomingRecurringWidget from "../components/dashboard/UpcomingRecurringWidget";
+import WalletsSnapshotWidget from "../components/dashboard/WalletsSnapshotWidget";
 
 import { PanelSkeleton } from "../components/ui/Skeleton";
 
@@ -130,6 +131,11 @@ export default function DashboardLayout() {
                 {/* 4. UPCOMING RECURRING BILLS */}
                 <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(139,92,246,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(139,92,246,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
                   <UpcomingRecurringWidget />
+                </div>
+
+                {/* 5. WALLETS & ACCOUNTS SNAPSHOT */}
+                <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(6,182,212,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(6,182,212,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
+                  <WalletsSnapshotWidget />
                 </div>
               </aside>
             </div>

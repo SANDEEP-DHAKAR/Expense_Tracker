@@ -274,6 +274,53 @@ CREATE TABLE `account_transfers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Account-to-account transfers and credit card bill payments';
 
+-- ==============================================================================
+-- 8f. TABLE: savings_goals & goal_transactions
+-- Savings targets, progress tracking, deposits, and withdrawals.
+-- ==============================================================================
+DROP TABLE IF EXISTS `goal_transactions`;
+DROP TABLE IF EXISTS `savings_goals`;
+CREATE TABLE `savings_goals` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `title` VARCHAR(120) NOT NULL COMMENT 'Goal name (Emergency Fund, Laptop, Trip)',
+    `category` VARCHAR(60) NOT NULL DEFAULT 'General' COMMENT 'Goal category',
+    `target_amount` DECIMAL(12,2) NOT NULL COMMENT 'Target amount to save',
+    `saved_amount` DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Current saved balance',
+    `target_date` DATE DEFAULT NULL COMMENT 'Optional deadline date',
+    `priority` VARCHAR(20) NOT NULL DEFAULT 'medium' COMMENT 'high, medium, low',
+    `color` VARCHAR(30) NOT NULL DEFAULT 'emerald' COMMENT 'UI theme color',
+    `status` VARCHAR(20) NOT NULL DEFAULT 'active' COMMENT 'active, completed, paused',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional note',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_goals_user_status` (`user_id`, `status`),
+    CONSTRAINT `fk_goals_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='User savings goals and targets';
+
+CREATE TABLE `goal_transactions` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `goal_id` INT NOT NULL COMMENT 'Target savings goal ID',
+    `account_id` INT DEFAULT NULL COMMENT 'Optional source/destination wallet ID',
+    `type` VARCHAR(20) NOT NULL DEFAULT 'deposit' COMMENT 'deposit or withdraw',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT 'Contribution or withdrawal amount',
+    `transaction_date` DATE NOT NULL COMMENT 'Transaction date',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional memo',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_goal_tx_goal_date` (`goal_id`, `transaction_date`),
+    KEY `idx_goal_tx_user` (`user_id`),
+    CONSTRAINT `fk_goal_tx_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_goal_tx_goal` FOREIGN KEY (`goal_id`)
+        REFERENCES `savings_goals` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Savings goal contributions and withdrawal ledger';
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 

@@ -225,6 +225,73 @@ const validateTransferBody = (req, res, next) => {
     return next();
 };
 
+const ALLOWED_GOAL_PRIORITIES = ["high", "medium", "low"];
+const ALLOWED_GOAL_STATUSES = ["active", "completed", "paused"];
+const ALLOWED_GOAL_TX_TYPES = ["deposit", "withdraw"];
+
+const validateGoalBody = (req, res, next) => {
+    const {
+        title,
+        targetAmount,
+        initialSavedAmount,
+        targetDate,
+        priority,
+        status,
+        note,
+    } = req.body || {};
+    const errors = [];
+
+    if (!title || typeof title !== "string" || !title.trim() || title.trim().length > 120) {
+        errors.push("Goal title is required and must be up to 120 characters");
+    }
+    if (targetAmount === undefined || Number.isNaN(Number(targetAmount)) || Number(targetAmount) <= 0) {
+        errors.push("targetAmount must be a positive number");
+    }
+    if (
+        initialSavedAmount !== undefined &&
+        initialSavedAmount !== "" &&
+        (Number.isNaN(Number(initialSavedAmount)) || Number(initialSavedAmount) < 0)
+    ) {
+        errors.push("initialSavedAmount cannot be negative");
+    }
+    if (targetDate && (typeof targetDate !== "string" || !isoDateRegex.test(targetDate))) {
+        errors.push("targetDate must be in YYYY-MM-DD format");
+    }
+    if (priority && !ALLOWED_GOAL_PRIORITIES.includes(String(priority).toLowerCase())) {
+        errors.push("priority must be high, medium, or low");
+    }
+    if (status && !ALLOWED_GOAL_STATUSES.includes(String(status).toLowerCase())) {
+        errors.push("status must be active, completed, or paused");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be a string up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateGoalTransactionBody = (req, res, next) => {
+    const { type, amount, transactionDate, note } = req.body || {};
+    const errors = [];
+
+    if (!type || !ALLOWED_GOAL_TX_TYPES.includes(String(type).toLowerCase())) {
+        errors.push("type must be deposit or withdraw");
+    }
+    if (amount === undefined || Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+        errors.push("amount must be a positive number");
+    }
+    if (!transactionDate || typeof transactionDate !== "string" || !isoDateRegex.test(transactionDate)) {
+        errors.push("transactionDate must be in YYYY-MM-DD format");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be a string up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 const validateNumericIdParam = (paramKey) => (req, res, next) => {
     const value = req.params?.[paramKey];
     if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
@@ -276,6 +343,8 @@ module.exports = {
     validateRecurringBody,
     validateAccountBody,
     validateTransferBody,
+    validateGoalBody,
+    validateGoalTransactionBody,
     validateNumericIdParam,
     validateBulkDeleteBody,
 };

@@ -181,28 +181,71 @@ const ensureFeatureTables = async () => {
                             REFERENCES users (id) ON DELETE CASCADE
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
                 `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS savings_goals (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        title VARCHAR(120) NOT NULL,
+                        category VARCHAR(60) NOT NULL DEFAULT 'General',
+                        target_amount DECIMAL(12,2) NOT NULL,
+                        saved_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                        target_date DATE DEFAULT NULL,
+                        priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+                        color VARCHAR(30) NOT NULL DEFAULT 'emerald',
+                        status VARCHAR(20) NOT NULL DEFAULT 'active',
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_goals_user_status (user_id, status),
+                        CONSTRAINT fk_goals_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
             ]);
 
-            await db.query(`
-                CREATE TABLE IF NOT EXISTS account_transfers (
-                    id INT NOT NULL AUTO_INCREMENT,
-                    user_id INT NOT NULL,
-                    from_account_id INT NOT NULL,
-                    to_account_id INT NOT NULL,
-                    amount DECIMAL(12,2) NOT NULL,
-                    transfer_date DATE NOT NULL,
-                    note VARCHAR(255) DEFAULT NULL,
-                    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (id),
-                    KEY idx_transfers_user_date (user_id, transfer_date),
-                    CONSTRAINT fk_transfers_user FOREIGN KEY (user_id)
-                        REFERENCES users (id) ON DELETE CASCADE,
-                    CONSTRAINT fk_transfers_from FOREIGN KEY (from_account_id)
-                        REFERENCES payment_accounts (id) ON DELETE CASCADE,
-                    CONSTRAINT fk_transfers_to FOREIGN KEY (to_account_id)
-                        REFERENCES payment_accounts (id) ON DELETE CASCADE
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-            `);
+            await Promise.all([
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS account_transfers (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        from_account_id INT NOT NULL,
+                        to_account_id INT NOT NULL,
+                        amount DECIMAL(12,2) NOT NULL,
+                        transfer_date DATE NOT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_transfers_user_date (user_id, transfer_date),
+                        CONSTRAINT fk_transfers_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_transfers_from FOREIGN KEY (from_account_id)
+                            REFERENCES payment_accounts (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_transfers_to FOREIGN KEY (to_account_id)
+                            REFERENCES payment_accounts (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS goal_transactions (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        goal_id INT NOT NULL,
+                        account_id INT DEFAULT NULL,
+                        type VARCHAR(20) NOT NULL DEFAULT 'deposit',
+                        amount DECIMAL(12,2) NOT NULL,
+                        transaction_date DATE NOT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_goal_tx_goal_date (goal_id, transaction_date),
+                        KEY idx_goal_tx_user (user_id),
+                        CONSTRAINT fk_goal_tx_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_goal_tx_goal FOREIGN KEY (goal_id)
+                            REFERENCES savings_goals (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+            ]);
 
             await ensureColumnWithIndex(
                 "expenses",

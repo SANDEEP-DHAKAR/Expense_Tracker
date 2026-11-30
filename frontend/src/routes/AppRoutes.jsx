@@ -8,6 +8,8 @@ import Expenses from "../pages/Expenses";
 import Incomes from "../pages/Incomes";
 import Recurring from "../pages/Recurring";
 import Accounts from "../pages/Accounts";
+import Goals from "../pages/Goals";
+import Insights from "../pages/Insights";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
@@ -106,6 +108,22 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute>
               <Accounts />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/goals"
+          element={
+            <ProtectedRoute>
+              <Goals />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/insights"
+          element={
+            <ProtectedRoute>
+              <Insights />
             </ProtectedRoute>
           }
         />

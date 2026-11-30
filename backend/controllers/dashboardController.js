@@ -11,6 +11,8 @@ const {
     fetchRecurringOverviewOnly,
 } = require('../services/recurringService');
 const { fetchAccountsOverview } = require('../services/accountService');
+const { fetchGoalsOverview } = require('../services/goalService');
+const { computeInsightsForUser } = require('../services/insightsService');
 
 // 🧾 Dashboard Controller
 const getDashboard = async (req, res) => {
@@ -28,7 +30,9 @@ const getDashboard = async (req, res) => {
             monthlyGraph,
             budgetStatus,
             recurringOverview,
-            accountsOverview
+            accountsOverview,
+            goalsOverview,
+            insightsOverview
         ] = await Promise.all([
             getDashboardSummary(userId),
             getCategoryBreakdown(userId),
@@ -36,7 +40,9 @@ const getDashboard = async (req, res) => {
             getMonthlyData(userId),
             getBudgetStatus(userId),
             fetchRecurringOverviewOnly(userId).catch(() => ({ items: [], summary: {} })),
-            fetchAccountsOverview(userId).catch(() => ({ accounts: [], summary: {} }))
+            fetchAccountsOverview(userId).catch(() => ({ accounts: [], summary: {} })),
+            fetchGoalsOverview(userId).catch(() => ({ goals: [], summary: {} })),
+            computeInsightsForUser(userId).catch(() => null)
         ]);
 
         const upcomingRecurring = (recurringOverview?.items || [])
@@ -95,7 +101,27 @@ const getDashboard = async (req, res) => {
             accounts: {
                 summary: accountsOverview?.summary || {},
                 items: accountsOverview?.accounts || []
-            }
+            },
+
+            // 🎯 SAVINGS GOALS SNAPSHOT
+            goals: {
+                summary: goalsOverview?.summary || {},
+                items: (goalsOverview?.goals || []).filter((g) => g.status === "active").slice(0, 3)
+            },
+
+            // 🧠 SMART INSIGHTS SNAPSHOT
+            insights: insightsOverview
+                ? {
+                      health: insightsOverview.health,
+                      overview: {
+                          avg_daily_spend: insightsOverview.overview.avg_daily_spend,
+                          projected_spend: insightsOverview.overview.projected_spend,
+                          recommended_daily_cap: insightsOverview.overview.recommended_daily_cap,
+                          weekend_share_pct: insightsOverview.overview.weekend_share_pct,
+                      },
+                      top_insights: (insightsOverview.insights || []).slice(0, 3),
+                  }
+                : null
         });
 
     } catch (error) {

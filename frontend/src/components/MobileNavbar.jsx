@@ -4,12 +4,14 @@ import {
   Banknote,
   ChartNoAxesCombined,
   FolderKanban,
+  Lightbulb,
   LogOut,
   Moon,
   PiggyBank,
   ReceiptText,
   Repeat,
   Sun,
+  Target,
   WalletCards,
 } from "lucide-react";
 
@@ -22,6 +24,8 @@ const navItems = [
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
   { label: "Recurring", path: "/recurring", icon: Repeat },
   { label: "Wallets", path: "/accounts", icon: WalletCards },
+  { label: "Goals", path: "/goals", icon: Target },
+  { label: "Insights", path: "/insights", icon: Lightbulb },
   { label: "Budgets", path: "/budgets", icon: PiggyBank },
   { label: "Categories", path: "/categories", icon: FolderKanban },
 ];
@@ -151,7 +155,7 @@ export default function MobileNavbar() {
       </div>
 
       {/* NAVIGATION */}
-      <nav className="mt-4 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+      <nav className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
         {navItems.map((item) => {
           const Icon = item.icon;
 

@@ -4,12 +4,14 @@ import {
   Banknote,
   ChartNoAxesCombined,
   FolderKanban,
+  Lightbulb,
   LogOut,
   Moon,
   PiggyBank,
   ReceiptText,
   Repeat,
   Sun,
+  Target,
   WalletCards,
 } from "lucide-react";
 
@@ -41,6 +43,16 @@ const navItems = [
     label: "Wallets",
     path: "/accounts",
     icon: WalletCards,
+  },
+  {
+    label: "Goals",
+    path: "/goals",
+    icon: Target,
+  },
+  {
+    label: "Insights",
+    path: "/insights",
+    icon: Lightbulb,
   },
   {
     label: "Budgets",

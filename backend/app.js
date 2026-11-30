@@ -62,6 +62,8 @@ app.get("/api", (req, res) => {
       incomes: "/api/incomes",
       recurring: "/api/recurring",
       accounts: "/api/accounts",
+      goals: "/api/goals",
+      insights: "/api/insights",
       dashboard: "/api/dashboard",
     },
   });
@@ -91,6 +93,8 @@ app.use("/api/expenses", require("./routes/expenseRoutes"));
 app.use("/api/incomes", require("./routes/incomeRoutes"));
 app.use("/api/recurring", require("./routes/recurringRoutes"));
 app.use("/api/accounts", require("./routes/accountRoutes"));
+app.use("/api/goals", require("./routes/goalRoutes"));
+app.use("/api/insights", require("./routes/insightsRoutes"));
 app.use("/api/categories", require("./routes/categoryRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/budgets", require("./routes/budgetRoutes"));

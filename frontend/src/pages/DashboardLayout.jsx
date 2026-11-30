@@ -10,6 +10,7 @@ import StatsCards from "../components/dashboard/StatsCards";
 import UpcomingRecurringWidget from "../components/dashboard/UpcomingRecurringWidget";
 import GoalsSnapshotWidget from "../components/dashboard/GoalsSnapshotWidget";
 import SmartInsightsWidget from "../components/dashboard/SmartInsightsWidget";
+import SplitsSnapshotWidget from "../components/dashboard/SplitsSnapshotWidget";
 import WalletsSnapshotWidget from "../components/dashboard/WalletsSnapshotWidget";
 
 import { PanelSkeleton } from "../components/ui/Skeleton";
@@ -148,6 +149,11 @@ export default function DashboardLayout() {
                 {/* 7. SMART INSIGHTS SNAPSHOT */}
                 <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(245,158,11,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(245,158,11,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
                   <SmartInsightsWidget />
+                </div>
+
+                {/* 8. SPLITS & UDHAR SNAPSHOT */}
+                <div className="group overflow-hidden rounded-[32px] border border-white/20 bg-white/75 shadow-[0_20px_60px_rgba(16,185,129,0.08)] backdrop-blur-2xl transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(16,185,129,0.14)] dark:border-slate-800 dark:bg-slate-900/80">
+                  <SplitsSnapshotWidget />
                 </div>
               </aside>
             </div>

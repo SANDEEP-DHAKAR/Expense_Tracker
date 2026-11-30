@@ -85,7 +85,44 @@ const sendPasswordResetEmail = async ({ to, resetLink, userName = "User" }) => {
     }
 };
 
+const sendBudgetAlertEmail = async ({ to, userName = "User", title, message }) => {
+    const user = process.env.EMAIL_USER || process.env.SMTP_USER;
+    const pass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+    const host = process.env.SMTP_HOST;
+    const port = Number(process.env.SMTP_PORT || 587);
+
+    if (!user || !pass || !to) {
+        return { success: false, sent: false, reason: "smtp_not_configured" };
+    }
+
+    try {
+        const transporterConfig = host
+            ? { host, port, secure: port === 465, auth: { user, pass } }
+            : { service: "gmail", auth: { user, pass } };
+
+        const transporter = nodemailer.createTransport(transporterConfig);
+        await transporter.sendMail({
+            from: `"${process.env.APP_NAME || "Expense Tracker"}" <${user}>`,
+            to,
+            subject: title || "Expense Tracker Budget Alert",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; background: #0f172a; color: #f8fafc; padding: 28px; border-radius: 14px;">
+                    <h2 style="color: #10b981; margin-top: 0;">${title || "Budget Alert"}</h2>
+                    <p style="color: #cbd5e1; font-size: 14px;">Hello ${userName},</p>
+                    <p style="color: #f1f5f9; font-size: 15px; font-weight: bold;">${message}</p>
+                    <p style="color: #94a3b8; font-size: 12px; margin-top: 24px;">Manage alert preferences anytime in your Expense Tracker Settings.</p>
+                </div>
+            `,
+        });
+        return { success: true, sent: true };
+    } catch (error) {
+        console.warn("⚠️ Budget alert email error:", error.message);
+        return { success: false, sent: false, error: error.message };
+    }
+};
+
 module.exports = {
     sendPasswordResetEmail,
+    sendBudgetAlertEmail,
 };
 

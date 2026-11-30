@@ -28,4 +28,11 @@ const updateUserPassword = async (id, password) => {
     return result;
 };
 
-module.exports = { createUser, findUserByEmail, findUserById, updateUserPassword };
+// Update User Name
+const updateUserName = async (id, name) => {
+    const query = 'UPDATE users SET name = ? WHERE id = ?';
+    const [result] = await db.query(query, [name, id]);
+    return result;
+};
+
+module.exports = { createUser, findUserByEmail, findUserById, updateUserPassword, updateUserName };

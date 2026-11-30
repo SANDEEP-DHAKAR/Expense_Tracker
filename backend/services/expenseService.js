@@ -6,13 +6,68 @@ const {
     getExpensesForExport,
     deleteExpense,
     bulkDeleteExpenses,
+    findExpensesInDateRange,
+    bulkCreateExpenses,
     updateExpense,
-    getExpensesByCategory
+    getExpensesByCategory,
+    getExpenseByIdForUser,
+    upsertExpenseReceipt,
+    getExpenseReceipt,
+    deleteExpenseReceipt,
 } = require("../models/expenseModel");
+
+const ALLOWED_RECEIPT_MIMES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+]);
+
+const normalizeReceiptPayload = (receipt) => {
+    if (!receipt || typeof receipt !== "object") {
+        const err = new Error("Valid receipt payload is required");
+        err.status = 400;
+        throw err;
+    }
+
+    const fileName = String(receipt.fileName || "").trim();
+    const mimeType = String(receipt.mimeType || "").trim().toLowerCase();
+    const dataUrl = String(receipt.dataUrl || "");
+
+    if (!fileName || fileName.length > 180) {
+        const err = new Error("Receipt fileName must be 1 to 180 characters");
+        err.status = 400;
+        throw err;
+    }
+
+    if (!ALLOWED_RECEIPT_MIMES.has(mimeType)) {
+        const err = new Error("Unsupported receipt type. Use JPG, PNG, WEBP, or PDF.");
+        err.status = 400;
+        throw err;
+    }
+
+    if (!dataUrl.startsWith("data:") || dataUrl.length > 3500000) {
+        const err = new Error("Receipt file must be a valid base64 data URL under 2.5MB");
+        err.status = 400;
+        throw err;
+    }
+
+    const parsedSize = Number(receipt.fileSize);
+    const fileSize =
+        Number.isFinite(parsedSize) && parsedSize > 0
+            ? Math.round(parsedSize)
+            : Math.round((dataUrl.length * 3) / 4);
+
+    return { fileName, mimeType, fileSize, dataUrl };
+};
 
 const { createNotification } = require("./notificationService");
 const { checkCategoryBudgetAlerts } = require("./budgetService");
 const { assertAccountOwnership } = require("./accountService");
+const { getUserPreferences } = require("./profileService");
+const { findUserById } = require("../models/userModel");
+const { sendBudgetAlertEmail } = require("../utils/sendEmail");
 
 // ➕ ADD EXPENSE (WITH BUDGET ALERTS)
 const addExpense = async (userId, data) => {
@@ -32,6 +87,9 @@ const addExpense = async (userId, data) => {
     }
 
     const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+    const normalizedReceipt = data.receipt
+        ? normalizeReceiptPayload(data.receipt)
+        : null;
 
     const result = await createExpense(
         userId,
@@ -41,6 +99,10 @@ const addExpense = async (userId, data) => {
         expenseDate,
         verifiedAccountId
     );
+
+    if (normalizedReceipt) {
+        await upsertExpenseReceipt(userId, result.insertId, normalizedReceipt);
+    }
 
     const monthKey = expenseDate.slice(0, 7);
 
@@ -72,26 +134,54 @@ const addExpense = async (userId, data) => {
             monthly_limit > 0 ? (spent / monthly_limit) * 100 : 0;
         budgetExceeded = spent > monthly_limit;
 
+        const prefs = await getUserPreferences(userId).catch(() => ({
+            budget_alert_threshold: 80,
+            email_alerts_enabled: false,
+        }));
+        const warnPct = Number(prefs?.budget_alert_threshold || 80);
+        const warnRatio = Math.min(Math.max(warnPct / 100, 0.5), 0.99);
+
         const previousSpent = spent - Number(amount);
-        const thresholds = [0.8, 1.0];
+        const thresholds = [warnRatio, 1.0];
+        const triggeredAlerts = [];
 
         thresholds.forEach((threshold) => {
             const previousCrossed = previousSpent >= monthly_limit * threshold;
             const currentlyCrossed = spent >= monthly_limit * threshold;
 
             if (!previousCrossed && currentlyCrossed) {
-                const message =
-                    threshold === 1.0
-                        ? "Budget exceeded 100% 🚨"
-                        : "Budget usage above 80% ⚠️";
+                const isExceeded = threshold === 1.0;
+                const message = isExceeded
+                    ? "Budget exceeded 100% 🚨"
+                    : `Budget usage above ${warnPct}% ⚠️`;
+
+                triggeredAlerts.push({
+                    title: isExceeded ? "Monthly Budget Exceeded" : `Monthly Budget ${warnPct}% Warning`,
+                    message,
+                });
 
                 createNotification(
                     userId,
-                    threshold === 1.0 ? "danger" : "warning",
+                    isExceeded ? "danger" : "warning",
                     message
                 ).catch(() => null);
             }
         });
+
+        if (prefs?.email_alerts_enabled && triggeredAlerts.length > 0) {
+            findUserById(userId)
+                .then((u) => {
+                    if (!u?.email) return;
+                    const latest = triggeredAlerts[triggeredAlerts.length - 1];
+                    return sendBudgetAlertEmail({
+                        to: u.email,
+                        userName: u.name,
+                        title: latest.title,
+                        message: `${latest.message} (Spent: ${spent} / Budget: ${budget})`,
+                    });
+                })
+                .catch(() => null);
+        }
     }
 
     if (categoryId) {
@@ -236,6 +326,179 @@ const removeBulkExpenses = async (ids, userId) => {
     };
 };
 
+const normalizeNoteKey = (note) =>
+    String(note || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+
+const checkImportDuplicates = async (userId, rows = []) => {
+    if (!rows.length) return { results: [] };
+
+    const dates = rows.map((r) => r.expenseDate).sort();
+    const minDate = dates[0];
+    const maxDate = dates[dates.length - 1];
+
+    const existing = await findExpensesInDateRange(userId, minDate, maxDate);
+    const dbByDateAmount = new Map();
+    existing.forEach((exp) => {
+        const key = `${exp.expense_date}|${Number(exp.amount).toFixed(2)}`;
+        if (!dbByDateAmount.has(key)) dbByDateAmount.set(key, []);
+        dbByDateAmount.get(key).push(exp);
+    });
+
+    const seenInFile = new Set();
+
+    const results = rows.map((row, index) => {
+        const key = `${row.expenseDate}|${Number(row.amount).toFixed(2)}`;
+        const normNote = normalizeNoteKey(row.note);
+        const matches = dbByDateAmount.get(key) || [];
+        const exactDbMatch =
+            matches.find((m) => normalizeNoteKey(m.note) === normNote) || matches[0] || null;
+
+        const fileKey = `${key}|${normNote}`;
+        const duplicateInFile = seenInFile.has(fileKey);
+        seenInFile.add(fileKey);
+
+        const isDuplicate = Boolean(exactDbMatch) || duplicateInFile;
+        return {
+            index,
+            isDuplicate,
+            reason: exactDbMatch
+                ? `Matches existing ₹${Number(exactDbMatch.amount).toLocaleString("en-IN")} (${exactDbMatch.note || "No note"}) on ${exactDbMatch.expense_date}`
+                : duplicateInFile
+                  ? "Duplicate row inside CSV file"
+                  : null,
+        };
+    });
+
+    return { results };
+};
+
+const importExpensesBatch = async (userId, rows = [], defaultAccountId = null) => {
+    const verifiedDefaultAcc = defaultAccountId
+        ? await assertAccountOwnership(defaultAccountId, userId)
+        : null;
+
+    const [catRows] = await db.query(
+        `SELECT id FROM categories WHERE user_id IS NULL OR user_id = ?`,
+        [userId]
+    );
+    const validCatSet = new Set(catRows.map((c) => Number(c.id)));
+
+    const prepared = rows.map((row) => ({
+        categoryId:
+            row.categoryId && validCatSet.has(Number(row.categoryId))
+                ? Number(row.categoryId)
+                : null,
+        accountId: verifiedDefaultAcc,
+        amount: Number(row.amount),
+        note: row.note ? String(row.note).trim().slice(0, 500) : null,
+        expenseDate: row.expenseDate,
+    }));
+
+    const { insertedCount } = await bulkCreateExpenses(userId, prepared);
+
+    const affectedMonths = Array.from(
+        new Set(prepared.map((r) => r.expenseDate.slice(0, 7)))
+    );
+
+    // Check monthly budget thresholds once per affected month (non-blocking)
+    affectedMonths.forEach((monthKey) => {
+        db.query(
+            `SELECT b.monthly_limit, COALESCE(SUM(e.amount), 0) AS total_spent
+             FROM budgets b
+             LEFT JOIN expenses e
+                ON b.user_id = e.user_id
+               AND DATE_FORMAT(e.expense_date, '%Y-%m') = b.month
+             WHERE b.user_id = ? AND b.month = ?
+             GROUP BY b.monthly_limit`,
+            [userId, monthKey]
+        )
+            .then(([bRows]) => {
+                if (!bRows.length) return;
+                const limit = Number(bRows[0].monthly_limit || 0);
+                const spent = Number(bRows[0].total_spent || 0);
+                if (limit > 0 && spent >= limit) {
+                    createNotification(
+                        userId,
+                        "danger",
+                        `Budget exceeded 100% in ${monthKey} after CSV import 🚨`
+                    ).catch(() => null);
+                }
+            })
+            .catch(() => null);
+    });
+
+    return {
+        success: true,
+        importedCount: insertedCount,
+        affectedMonths,
+        message: `${insertedCount} expense(s) imported successfully`,
+    };
+};
+
+// 📄 GET RECEIPT FOR EXPENSE
+const fetchExpenseReceipt = async (expenseId, userId) => {
+    const expense = await getExpenseByIdForUser(expenseId, userId);
+    if (!expense) {
+        const error = new Error("Expense not found");
+        error.status = 404;
+        throw error;
+    }
+
+    const receipt = await getExpenseReceipt(expenseId, userId);
+    if (!receipt) {
+        const error = new Error("No receipt attached to this expense");
+        error.status = 404;
+        throw error;
+    }
+
+    return receipt;
+};
+
+// 📎 SAVE / REPLACE RECEIPT FOR EXPENSE
+const saveExpenseReceipt = async (expenseId, userId, receiptData) => {
+    const expense = await getExpenseByIdForUser(expenseId, userId);
+    if (!expense) {
+        const error = new Error("Expense not found");
+        error.status = 404;
+        throw error;
+    }
+
+    const normalized = normalizeReceiptPayload(receiptData);
+    await upsertExpenseReceipt(userId, expenseId, normalized);
+    const saved = await getExpenseReceipt(expenseId, userId);
+
+    return {
+        success: true,
+        message: "Receipt saved successfully",
+        data: saved,
+    };
+};
+
+// 🗑️ REMOVE RECEIPT FROM EXPENSE
+const removeExpenseReceipt = async (expenseId, userId) => {
+    const expense = await getExpenseByIdForUser(expenseId, userId);
+    if (!expense) {
+        const error = new Error("Expense not found");
+        error.status = 404;
+        throw error;
+    }
+
+    const result = await deleteExpenseReceipt(expenseId, userId);
+    if (result.affectedRows === 0) {
+        const error = new Error("No receipt attached to this expense");
+        error.status = 404;
+        throw error;
+    }
+
+    return {
+        success: true,
+        message: "Receipt deleted successfully",
+    };
+};
+
 module.exports = {
     addExpense,
     fetchExpenses,
@@ -243,5 +506,10 @@ module.exports = {
     fetchExpensesByCategory,
     removeExpense,
     removeBulkExpenses,
+    checkImportDuplicates,
+    importExpensesBatch,
     editExpense,
+    fetchExpenseReceipt,
+    saveExpenseReceipt,
+    removeExpenseReceipt,
 };

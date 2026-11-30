@@ -4,8 +4,13 @@ const {
     exportExpenses: exportExpensesService,
     removeExpense,
     removeBulkExpenses,
+    checkImportDuplicates,
+    importExpensesBatch,
     editExpense,
-    fetchExpensesByCategory
+    fetchExpensesByCategory,
+    fetchExpenseReceipt,
+    saveExpenseReceipt,
+    removeExpenseReceipt,
 } = require("../services/expenseService");
 
 // ➕ CREATE EXPENSE
@@ -161,12 +166,92 @@ const bulkRemove = async (req, res) => {
     }
 };
 
+// 🔍 CHECK CSV IMPORT DUPLICATES
+const checkImport = async (req, res) => {
+    try {
+        const data = await checkImportDuplicates(req.user.id, req.body.rows);
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// 📥 BULK IMPORT EXPENSES
+const bulkImport = async (req, res) => {
+    try {
+        const result = await importExpensesBatch(
+            req.user.id,
+            req.body.rows,
+            req.body.accountId || null
+        );
+        return res.status(201).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// 📄 GET EXPENSE RECEIPT
+const getReceipt = async (req, res) => {
+    try {
+        const data = await fetchExpenseReceipt(req.params.id, req.user.id);
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// 📎 UPLOAD / REPLACE EXPENSE RECEIPT
+const uploadReceipt = async (req, res) => {
+    try {
+        const result = await saveExpenseReceipt(req.params.id, req.user.id, req.body);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// 🗑️ DELETE EXPENSE RECEIPT
+const removeReceipt = async (req, res) => {
+    try {
+        const result = await removeExpenseReceipt(req.params.id, req.user.id);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
 module.exports = {
     create,
     getAll,
     exportExpenses,
     remove,
     bulkRemove,
+    checkImport,
+    bulkImport,
     edit,
-    getByCategory
+    getByCategory,
+    getReceipt,
+    uploadReceipt,
+    removeReceipt,
 };

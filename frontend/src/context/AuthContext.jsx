@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { logoutUser } from "../api/auth";
+import { getProfile } from "../api/profile";
+import { setCurrencyPreferences } from "../utils/format";
 import { AuthContext } from "./AuthContextValue";
 
 const AuthProvider = ({ children }) => {
@@ -7,15 +9,28 @@ const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let parsedStored = null;
     try {
       const storedUser = localStorage.getItem("user");
-      setUser(storedUser ? JSON.parse(storedUser) : null);
+      parsedStored = storedUser ? JSON.parse(storedUser) : null;
+      setUser(parsedStored);
     } catch (error) {
       console.warn("Invalid user in localStorage", error);
       localStorage.removeItem("user");
       setUser(null);
     } finally {
       setLoading(false);
+    }
+
+    if (parsedStored?.accessToken) {
+      getProfile()
+        .then((res) => {
+          const prefs = res?.data?.data?.preferences;
+          if (prefs?.currency) {
+            setCurrencyPreferences(prefs.currency, prefs.locale);
+          }
+        })
+        .catch(() => null);
     }
 
     const handleAuthRefreshed = (event) => {
@@ -40,6 +55,30 @@ const AuthProvider = ({ children }) => {
   const login = (data) => {
     localStorage.setItem("user", JSON.stringify(data));
     setUser(data);
+    if (data?.accessToken) {
+      getProfile()
+        .then((res) => {
+          const prefs = res?.data?.data?.preferences;
+          if (prefs?.currency) {
+            setCurrencyPreferences(prefs.currency, prefs.locale);
+          }
+        })
+        .catch(() => null);
+    }
+  };
+
+  const updateUserProfile = (updatedProfile, preferences) => {
+    if (preferences?.currency) {
+      setCurrencyPreferences(preferences.currency, preferences.locale);
+    }
+    setUser((prev) => {
+      if (!prev) return prev;
+      const nextUserObj = prev.user
+        ? { ...prev, user: { ...prev.user, ...updatedProfile } }
+        : { ...prev, ...updatedProfile };
+      localStorage.setItem("user", JSON.stringify(nextUserObj));
+      return nextUserObj;
+    });
   };
 
   const logout = async () => {
@@ -62,7 +101,9 @@ const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider
+      value={{ user, login, logout, updateUserProfile, loading }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -321,6 +321,131 @@ CREATE TABLE `goal_transactions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Savings goal contributions and withdrawal ledger';
 
+-- ==============================================================================
+-- 8g. TABLE: user_preferences
+-- Per-user currency, locale, custom budget alert threshold, and email prefs.
+-- ==============================================================================
+DROP TABLE IF EXISTS `user_preferences`;
+CREATE TABLE `user_preferences` (
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `currency` VARCHAR(10) NOT NULL DEFAULT 'INR' COMMENT 'Preferred ISO currency (INR, USD, EUR, GBP)',
+    `locale` VARCHAR(20) NOT NULL DEFAULT 'en-IN' COMMENT 'Formatting locale',
+    `budget_alert_threshold` INT NOT NULL DEFAULT 80 COMMENT 'Custom warning alert % (50-99)',
+    `email_alerts_enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Send budget alert emails via SMTP',
+    `weekly_digest_enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Weekly summary digest preference',
+    `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`user_id`),
+    CONSTRAINT `fk_user_prefs_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='User currency, notification threshold, and email preferences';
+
+-- ==============================================================================
+-- 8h. TABLE: split_contacts, split_expenses, split_shares, split_settlements
+-- Split bills & Udhar (Len-Den) contacts, shares, and settlement ledger.
+-- ==============================================================================
+DROP TABLE IF EXISTS `split_settlements`;
+DROP TABLE IF EXISTS `split_shares`;
+DROP TABLE IF EXISTS `split_expenses`;
+DROP TABLE IF EXISTS `split_contacts`;
+
+CREATE TABLE `split_contacts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `name` VARCHAR(100) NOT NULL COMMENT 'Friend / contact name',
+    `phone` VARCHAR(30) DEFAULT NULL COMMENT 'Optional phone number',
+    `email` VARCHAR(120) DEFAULT NULL COMMENT 'Optional email address',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional note',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_split_contacts_user` (`user_id`),
+    CONSTRAINT `fk_split_contacts_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Friends and contacts for bill splitting and Udhar';
+
+CREATE TABLE `split_expenses` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `title` VARCHAR(150) NOT NULL COMMENT 'Bill or Udhar title',
+    `total_amount` DECIMAL(12,2) NOT NULL COMMENT 'Total bill or Udhar amount',
+    `paid_by` VARCHAR(20) NOT NULL DEFAULT 'me' COMMENT 'me or contact',
+    `paid_by_contact_id` INT DEFAULT NULL COMMENT 'Contact who paid when paid_by = contact',
+    `split_type` VARCHAR(20) NOT NULL DEFAULT 'equal' COMMENT 'equal, exact, percentage, or udhar',
+    `transaction_date` DATE NOT NULL COMMENT 'Date of transaction',
+    `category_id` INT DEFAULT NULL COMMENT 'Optional expense category',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional note',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_split_expenses_user_date` (`user_id`, `transaction_date`),
+    CONSTRAINT `fk_split_expenses_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Shared bills and direct Udhar transactions';
+
+CREATE TABLE `split_shares` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `split_expense_id` INT NOT NULL COMMENT 'Parent split expense ID',
+    `contact_id` INT NOT NULL COMMENT 'Participant contact ID',
+    `direction` VARCHAR(20) NOT NULL DEFAULT 'they_owe' COMMENT 'they_owe or i_owe',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT 'Share amount',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_split_shares_user_contact` (`user_id`, `contact_id`),
+    KEY `idx_split_shares_expense` (`split_expense_id`),
+    CONSTRAINT `fk_split_shares_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_split_shares_expense` FOREIGN KEY (`split_expense_id`)
+        REFERENCES `split_expenses` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_split_shares_contact` FOREIGN KEY (`contact_id`)
+        REFERENCES `split_contacts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Per-contact owed shares from split bills and Udhar';
+
+CREATE TABLE `split_settlements` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `contact_id` INT NOT NULL COMMENT 'Settled contact ID',
+    `direction` VARCHAR(20) NOT NULL COMMENT 'received (they paid me) or paid (i paid them)',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT 'Settled amount',
+    `settlement_date` DATE NOT NULL COMMENT 'Date settled',
+    `account_id` INT DEFAULT NULL COMMENT 'Optional wallet reference',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional memo',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_split_settlements_user_contact` (`user_id`, `contact_id`),
+    CONSTRAINT `fk_split_settlements_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_split_settlements_contact` FOREIGN KEY (`contact_id`)
+        REFERENCES `split_contacts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Settlement payments between user and contacts';
+
+-- ==============================================================================
+-- 8i. TABLE: expense_receipts
+-- Stores compressed receipt images and PDFs linked to expenses.
+-- ==============================================================================
+DROP TABLE IF EXISTS `expense_receipts`;
+CREATE TABLE `expense_receipts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'Owner user ID',
+    `expense_id` INT NOT NULL COMMENT 'Linked expense ID',
+    `file_name` VARCHAR(180) NOT NULL COMMENT 'Original filename',
+    `mime_type` VARCHAR(80) NOT NULL COMMENT 'image/jpeg, image/png, image/webp, application/pdf',
+    `file_size` INT NOT NULL DEFAULT 0 COMMENT 'Byte length',
+    `data_url` MEDIUMTEXT NOT NULL COMMENT 'Base64 data URL payload',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_receipts_expense` (`expense_id`),
+    KEY `idx_receipts_user` (`user_id`),
+    CONSTRAINT `fk_receipts_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_receipts_expense` FOREIGN KEY (`expense_id`)
+        REFERENCES `expenses` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Bill and receipt attachments per expense';
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 

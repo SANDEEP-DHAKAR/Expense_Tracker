@@ -43,8 +43,8 @@ app.use(
 );
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "200kb" }));
-app.use(express.urlencoded({ extended: true, limit: "200kb" }));
+app.use(express.json({ limit: "4mb" }));
+app.use(express.urlencoded({ extended: true, limit: "4mb" }));
 
 app.get("/", (req, res) => {
   res.send("Expense Tracker API is running");
@@ -64,6 +64,8 @@ app.get("/api", (req, res) => {
       accounts: "/api/accounts",
       goals: "/api/goals",
       insights: "/api/insights",
+      profile: "/api/profile",
+      splits: "/api/splits",
       dashboard: "/api/dashboard",
     },
   });
@@ -95,6 +97,8 @@ app.use("/api/recurring", require("./routes/recurringRoutes"));
 app.use("/api/accounts", require("./routes/accountRoutes"));
 app.use("/api/goals", require("./routes/goalRoutes"));
 app.use("/api/insights", require("./routes/insightsRoutes"));
+app.use("/api/profile", require("./routes/profileRoutes"));
+app.use("/api/splits", require("./routes/splitRoutes"));
 app.use("/api/categories", require("./routes/categoryRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/budgets", require("./routes/budgetRoutes"));

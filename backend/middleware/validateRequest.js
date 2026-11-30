@@ -292,6 +292,173 @@ const validateGoalTransactionBody = (req, res, next) => {
     return next();
 };
 
+const ALLOWED_CURRENCIES = ["INR", "USD", "EUR", "GBP"];
+
+const validateProfileUpdateBody = (req, res, next) => {
+    const { name, currency, budgetAlertThreshold } = req.body || {};
+    const errors = [];
+
+    if (!name || typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
+        errors.push("Name must be between 2 and 100 characters");
+    }
+    if (currency && !ALLOWED_CURRENCIES.includes(String(currency).toUpperCase())) {
+        errors.push("currency must be one of INR, USD, EUR, GBP");
+    }
+    if (
+        budgetAlertThreshold !== undefined &&
+        (!Number.isInteger(Number(budgetAlertThreshold)) ||
+            Number(budgetAlertThreshold) < 50 ||
+            Number(budgetAlertThreshold) > 99)
+    ) {
+        errors.push("budgetAlertThreshold must be an integer between 50 and 99");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateChangePasswordBody = (req, res, next) => {
+    const { currentPassword, newPassword } = req.body || {};
+    const errors = [];
+
+    if (!currentPassword || typeof currentPassword !== "string") {
+        errors.push("currentPassword is required");
+    }
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
+        errors.push("newPassword must be at least 8 characters");
+    }
+    if (currentPassword && newPassword && currentPassword === newPassword) {
+        errors.push("New password must be different from current password");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateExpenseImportBody = (req, res, next) => {
+    const { rows } = req.body || {};
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length > 1000) {
+        return badRequest(res, ["rows must be a non-empty array of up to 1000 expenses"]);
+    }
+
+    for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i] || {};
+        if (row.amount === undefined || Number.isNaN(Number(row.amount)) || Number(row.amount) <= 0) {
+            return badRequest(res, [`Row ${i + 1}: amount must be a positive number`]);
+        }
+        if (!row.expenseDate || typeof row.expenseDate !== "string" || !isoDateRegex.test(row.expenseDate)) {
+            return badRequest(res, [`Row ${i + 1}: expenseDate must be in YYYY-MM-DD format`]);
+        }
+        if (row.note && (typeof row.note !== "string" || row.note.length > 500)) {
+            return badRequest(res, [`Row ${i + 1}: note must be up to 500 characters`]);
+        }
+    }
+
+    return next();
+};
+
+const ALLOWED_SPLIT_TYPES = ["equal", "exact", "percentage", "udhar"];
+
+const validateSplitContactBody = (req, res, next) => {
+    const { name, phone, email, note } = req.body || {};
+    const errors = [];
+
+    if (!name || typeof name !== "string" || !name.trim() || name.trim().length > 100) {
+        errors.push("Contact name is required and must be up to 100 characters");
+    }
+    if (phone && (typeof phone !== "string" || phone.length > 30)) {
+        errors.push("phone must be up to 30 characters");
+    }
+    if (email && (typeof email !== "string" || !emailRegex.test(email.trim()))) {
+        errors.push("Valid email is required");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateSplitBillBody = (req, res, next) => {
+    const { title, totalAmount, splitType, transactionDate, note } = req.body || {};
+    const errors = [];
+
+    if (!title || typeof title !== "string" || !title.trim() || title.trim().length > 150) {
+        errors.push("title is required and must be up to 150 characters");
+    }
+    if (totalAmount === undefined || Number.isNaN(Number(totalAmount)) || Number(totalAmount) <= 0) {
+        errors.push("totalAmount must be a positive number");
+    }
+    if (!splitType || !ALLOWED_SPLIT_TYPES.includes(String(splitType).toLowerCase())) {
+        errors.push("splitType must be equal, exact, percentage, or udhar");
+    }
+    if (!transactionDate || typeof transactionDate !== "string" || !isoDateRegex.test(transactionDate)) {
+        errors.push("transactionDate must be in YYYY-MM-DD format");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateSplitSettlementBody = (req, res, next) => {
+    const { contactId, direction, amount, settlementDate, note } = req.body || {};
+    const errors = [];
+
+    if (!contactId || !Number.isInteger(Number(contactId)) || Number(contactId) <= 0) {
+        errors.push("contactId must be a valid positive integer");
+    }
+    if (!direction || !["received", "paid"].includes(String(direction).toLowerCase())) {
+        errors.push("direction must be received or paid");
+    }
+    if (amount === undefined || Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+        errors.push("amount must be a positive number");
+    }
+    if (!settlementDate || typeof settlementDate !== "string" || !isoDateRegex.test(settlementDate)) {
+        errors.push("settlementDate must be in YYYY-MM-DD format");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const ALLOWED_RECEIPT_MIMES = [
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+];
+
+const validateReceiptBody = (req, res, next) => {
+    const { fileName, mimeType, dataUrl } = req.body || {};
+    const errors = [];
+
+    if (!fileName || typeof fileName !== "string" || fileName.trim().length > 180) {
+        errors.push("fileName is required and must be up to 180 characters");
+    }
+    if (!mimeType || !ALLOWED_RECEIPT_MIMES.includes(String(mimeType).toLowerCase())) {
+        errors.push("mimeType must be image/jpeg, image/png, image/webp, or application/pdf");
+    }
+    if (
+        !dataUrl ||
+        typeof dataUrl !== "string" ||
+        !dataUrl.startsWith("data:") ||
+        dataUrl.length > 3500000
+    ) {
+        errors.push("dataUrl must be a valid base64 data URL under 2.5MB");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 const validateNumericIdParam = (paramKey) => (req, res, next) => {
     const value = req.params?.[paramKey];
     if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
@@ -345,6 +512,13 @@ module.exports = {
     validateTransferBody,
     validateGoalBody,
     validateGoalTransactionBody,
+    validateProfileUpdateBody,
+    validateChangePasswordBody,
+    validateExpenseImportBody,
+    validateSplitContactBody,
+    validateSplitBillBody,
+    validateSplitSettlementBody,
+    validateReceiptBody,
     validateNumericIdParam,
     validateBulkDeleteBody,
 };

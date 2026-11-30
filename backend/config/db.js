@@ -202,6 +202,115 @@ const ensureFeatureTables = async () => {
                             REFERENCES users (id) ON DELETE CASCADE
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
                 `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS user_preferences (
+                        user_id INT NOT NULL,
+                        currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+                        locale VARCHAR(20) NOT NULL DEFAULT 'en-IN',
+                        budget_alert_threshold INT NOT NULL DEFAULT 80,
+                        email_alerts_enabled TINYINT(1) NOT NULL DEFAULT 0,
+                        weekly_digest_enabled TINYINT(1) NOT NULL DEFAULT 0,
+                        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        PRIMARY KEY (user_id),
+                        CONSTRAINT fk_user_prefs_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS split_contacts (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        name VARCHAR(100) NOT NULL,
+                        phone VARCHAR(30) DEFAULT NULL,
+                        email VARCHAR(120) DEFAULT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_split_contacts_user (user_id),
+                        CONSTRAINT fk_split_contacts_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS split_expenses (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        title VARCHAR(150) NOT NULL,
+                        total_amount DECIMAL(12,2) NOT NULL,
+                        paid_by VARCHAR(20) NOT NULL DEFAULT 'me',
+                        paid_by_contact_id INT DEFAULT NULL,
+                        split_type VARCHAR(20) NOT NULL DEFAULT 'equal',
+                        transaction_date DATE NOT NULL,
+                        category_id INT DEFAULT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_split_expenses_user_date (user_id, transaction_date),
+                        CONSTRAINT fk_split_expenses_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+            ]);
+
+            await Promise.all([
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS split_shares (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        split_expense_id INT NOT NULL,
+                        contact_id INT NOT NULL,
+                        direction VARCHAR(20) NOT NULL DEFAULT 'they_owe',
+                        amount DECIMAL(12,2) NOT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_split_shares_user_contact (user_id, contact_id),
+                        KEY idx_split_shares_expense (split_expense_id),
+                        CONSTRAINT fk_split_shares_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_split_shares_expense FOREIGN KEY (split_expense_id)
+                            REFERENCES split_expenses (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_split_shares_contact FOREIGN KEY (contact_id)
+                            REFERENCES split_contacts (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS split_settlements (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        contact_id INT NOT NULL,
+                        direction VARCHAR(20) NOT NULL,
+                        amount DECIMAL(12,2) NOT NULL,
+                        settlement_date DATE NOT NULL,
+                        account_id INT DEFAULT NULL,
+                        note VARCHAR(255) DEFAULT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_split_settlements_user_contact (user_id, contact_id),
+                        CONSTRAINT fk_split_settlements_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_split_settlements_contact FOREIGN KEY (contact_id)
+                            REFERENCES split_contacts (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS expense_receipts (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        user_id INT NOT NULL,
+                        expense_id INT NOT NULL,
+                        file_name VARCHAR(180) NOT NULL,
+                        mime_type VARCHAR(80) NOT NULL,
+                        file_size INT NOT NULL DEFAULT 0,
+                        data_url MEDIUMTEXT NOT NULL,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        UNIQUE KEY uk_receipts_expense (expense_id),
+                        KEY idx_receipts_user (user_id),
+                        CONSTRAINT fk_receipts_user FOREIGN KEY (user_id)
+                            REFERENCES users (id) ON DELETE CASCADE,
+                        CONSTRAINT fk_receipts_expense FOREIGN KEY (expense_id)
+                            REFERENCES expenses (id) ON DELETE CASCADE
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
             ]);
 
             await Promise.all([

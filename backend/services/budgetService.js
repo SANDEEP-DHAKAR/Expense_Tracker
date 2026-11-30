@@ -1,5 +1,8 @@
 const db = require("../config/db");
 const { createNotification } = require("./notificationService");
+const { getUserPreferences } = require("./profileService");
+const { findUserById } = require("../models/userModel");
+const { sendBudgetAlertEmail } = require("../utils/sendEmail");
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -26,16 +29,22 @@ const getBudgetStatus = async (userId, month = new Date().toISOString().slice(0,
 
     let alert = null;
 
+    const prefs = await getUserPreferences(userId).catch(() => ({
+        budget_alert_threshold: 80,
+        email_alerts_enabled: false,
+    }));
+    const warnPct = Number(prefs?.budget_alert_threshold || 80);
+
     if (budget > 0) {
         if (percentage >= 100) {
             alert = {
                 type: "danger",
                 message: "Budget exceeded 💀"
             };
-        } else if (percentage >= 80) {
+        } else if (percentage >= warnPct) {
             alert = {
                 type: "warning",
-                message: "80% budget used ⚠️"
+                message: `${warnPct}% budget used ⚠️`
             };
         }
     }
@@ -317,26 +326,54 @@ const checkCategoryBudgetAlerts = async (userId, categoryId, monthKey, addedAmou
     const categoryName = rows[0].category_name || "Category";
     if (limit <= 0) return;
 
+    const prefs = await getUserPreferences(userId).catch(() => ({
+        budget_alert_threshold: 80,
+        email_alerts_enabled: false,
+    }));
+    const warnPct = Number(prefs?.budget_alert_threshold || 80);
+    const warnRatio = Math.min(Math.max(warnPct / 100, 0.5), 0.99);
+
     const previousSpent = spent - Number(addedAmount);
-    const thresholds = [0.8, 1.0];
+    const thresholds = [warnRatio, 1.0];
+    const triggered = [];
 
     thresholds.forEach((threshold) => {
         const previousCrossed = previousSpent >= limit * threshold;
         const currentlyCrossed = spent >= limit * threshold;
 
         if (!previousCrossed && currentlyCrossed) {
-            const message =
-                threshold === 1.0
-                    ? `${categoryName} budget exceeded 100% 🚨`
-                    : `${categoryName} budget crossed 80% ⚠️`;
+            const isExceeded = threshold === 1.0;
+            const message = isExceeded
+                ? `${categoryName} budget exceeded 100% 🚨`
+                : `${categoryName} budget crossed ${warnPct}% ⚠️`;
+
+            triggered.push({
+                title: `${categoryName} Budget Alert`,
+                message,
+            });
 
             createNotification(
                 userId,
-                threshold === 1.0 ? "danger" : "warning",
+                isExceeded ? "danger" : "warning",
                 message
             ).catch(() => null);
         }
     });
+
+    if (prefs?.email_alerts_enabled && triggered.length > 0) {
+        findUserById(userId)
+            .then((u) => {
+                if (!u?.email) return;
+                const latest = triggered[triggered.length - 1];
+                return sendBudgetAlertEmail({
+                    to: u.email,
+                    userName: u.name,
+                    title: latest.title,
+                    message: `${latest.message} (Spent: ${spent} / Limit: ${limit})`,
+                });
+            })
+            .catch(() => null);
+    }
 };
 
 module.exports = {

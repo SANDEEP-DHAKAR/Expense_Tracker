@@ -46,10 +46,18 @@ const getExpenses = async (
     const sortOrder = order.toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
     let query = `
-        SELECT e.*, c.name AS category_name, a.name AS account_name, a.type AS account_type
+        SELECT
+            e.*,
+            c.name AS category_name,
+            a.name AS account_name,
+            a.type AS account_type,
+            er.id AS receipt_id,
+            er.file_name AS receipt_name,
+            er.mime_type AS receipt_mime
         FROM expenses e
         LEFT JOIN categories c ON e.category_id = c.id
         LEFT JOIN payment_accounts a ON e.account_id = a.id
+        LEFT JOIN expense_receipts er ON er.expense_id = e.id
         WHERE e.user_id = ?
     `;
 
@@ -283,6 +291,112 @@ const bulkDeleteExpenses = async (ids, userId) => {
     return result;
 };
 
+const findExpensesInDateRange = async (userId, minDate, maxDate) => {
+    await db.ensureFeatureTables?.();
+    const [rows] = await db.query(
+        `SELECT id, amount, note, DATE_FORMAT(expense_date, '%Y-%m-%d') AS expense_date
+         FROM expenses
+         WHERE user_id = ?
+           AND expense_date BETWEEN ? AND ?`,
+        [userId, minDate, maxDate]
+    );
+    return rows;
+};
+
+const bulkCreateExpenses = async (userId, rows) => {
+    await db.ensureFeatureTables?.();
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+        const chunkSize = 250;
+        let insertedCount = 0;
+
+        for (let i = 0; i < rows.length; i += chunkSize) {
+            const chunk = rows.slice(i, i + chunkSize);
+            const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
+            const values = [];
+            chunk.forEach((row) => {
+                values.push(
+                    userId,
+                    row.categoryId || null,
+                    row.accountId || null,
+                    Number(row.amount),
+                    row.note || null,
+                    row.expenseDate
+                );
+            });
+            const [res] = await conn.query(
+                `INSERT INTO expenses (user_id, category_id, account_id, amount, note, expense_date)
+                 VALUES ${placeholders}`,
+                values
+            );
+            insertedCount += res.affectedRows || chunk.length;
+        }
+
+        await conn.commit();
+        return { insertedCount };
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
+};
+
+// 🔍 VERIFY EXPENSE OWNERSHIP
+const getExpenseByIdForUser = async (expenseId, userId) => {
+    await db.ensureFeatureTables?.();
+    const [rows] = await db.query(
+        `SELECT id FROM expenses WHERE id = ? AND user_id = ? LIMIT 1`,
+        [expenseId, userId]
+    );
+    return rows[0] || null;
+};
+
+// 📎 UPSERT EXPENSE RECEIPT
+const upsertExpenseReceipt = async (
+    userId,
+    expenseId,
+    { fileName, mimeType, fileSize = 0, dataUrl }
+) => {
+    await db.ensureFeatureTables?.();
+    const [result] = await db.query(
+        `INSERT INTO expense_receipts (user_id, expense_id, file_name, mime_type, file_size, data_url)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+            user_id = VALUES(user_id),
+            file_name = VALUES(file_name),
+            mime_type = VALUES(mime_type),
+            file_size = VALUES(file_size),
+            data_url = VALUES(data_url)`,
+        [userId, expenseId, fileName, mimeType, Number(fileSize) || 0, dataUrl]
+    );
+    return result;
+};
+
+// 📄 GET EXPENSE RECEIPT
+const getExpenseReceipt = async (expenseId, userId) => {
+    await db.ensureFeatureTables?.();
+    const [rows] = await db.query(
+        `SELECT id, expense_id, file_name, mime_type, file_size, data_url, created_at
+         FROM expense_receipts
+         WHERE expense_id = ? AND user_id = ?
+         LIMIT 1`,
+        [expenseId, userId]
+    );
+    return rows[0] || null;
+};
+
+// 🗑️ DELETE EXPENSE RECEIPT
+const deleteExpenseReceipt = async (expenseId, userId) => {
+    await db.ensureFeatureTables?.();
+    const [result] = await db.query(
+        `DELETE FROM expense_receipts WHERE expense_id = ? AND user_id = ?`,
+        [expenseId, userId]
+    );
+    return result;
+};
+
 module.exports = {
     createExpense,
     getExpenses,
@@ -290,5 +404,11 @@ module.exports = {
     getExpensesByCategory,
     updateExpense,
     deleteExpense,
-    bulkDeleteExpenses
+    bulkDeleteExpenses,
+    findExpensesInDateRange,
+    bulkCreateExpenses,
+    getExpenseByIdForUser,
+    upsertExpenseReceipt,
+    getExpenseReceipt,
+    deleteExpenseReceipt
 };

@@ -10,8 +10,10 @@ import {
   PiggyBank,
   ReceiptText,
   Repeat,
+  Settings as SettingsIcon,
   Sun,
   Target,
+  Users,
   WalletCards,
 } from "lucide-react";
 
@@ -45,6 +47,11 @@ const navItems = [
     icon: WalletCards,
   },
   {
+    label: "Splits & Udhar",
+    path: "/splits",
+    icon: Users,
+  },
+  {
     label: "Goals",
     path: "/goals",
     icon: Target,
@@ -63,6 +70,11 @@ const navItems = [
     label: "Categories",
     path: "/categories",
     icon: FolderKanban,
+  },
+  {
+    label: "Settings",
+    path: "/settings",
+    icon: SettingsIcon,
   },
 ];
 
@@ -127,7 +139,7 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="relative mt-8 space-y-2">
+      <nav className="relative mt-6 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
         {navItems.map((item) => {
           const Icon = item.icon;
 
@@ -136,7 +148,7 @@ export default function Sidebar() {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `group relative flex min-h-[52px] items-center gap-3 overflow-hidden rounded-2xl px-4 text-sm font-semibold transition-all duration-300 ${
+                `group relative flex min-h-[44px] items-center gap-3 overflow-hidden rounded-2xl px-3.5 text-sm font-semibold transition-all duration-300 ${
                   isActive
                     ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25"
                     : "text-slate-600 hover:bg-white/70 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-900/70 dark:hover:text-white"

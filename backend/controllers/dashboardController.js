@@ -13,6 +13,7 @@ const {
 const { fetchAccountsOverview } = require('../services/accountService');
 const { fetchGoalsOverview } = require('../services/goalService');
 const { computeInsightsForUser } = require('../services/insightsService');
+const { fetchSplitsOverview } = require('../services/splitService');
 
 // 🧾 Dashboard Controller
 const getDashboard = async (req, res) => {
@@ -32,7 +33,8 @@ const getDashboard = async (req, res) => {
             recurringOverview,
             accountsOverview,
             goalsOverview,
-            insightsOverview
+            insightsOverview,
+            splitsOverview
         ] = await Promise.all([
             getDashboardSummary(userId),
             getCategoryBreakdown(userId),
@@ -42,7 +44,8 @@ const getDashboard = async (req, res) => {
             fetchRecurringOverviewOnly(userId).catch(() => ({ items: [], summary: {} })),
             fetchAccountsOverview(userId).catch(() => ({ accounts: [], summary: {} })),
             fetchGoalsOverview(userId).catch(() => ({ goals: [], summary: {} })),
-            computeInsightsForUser(userId).catch(() => null)
+            computeInsightsForUser(userId).catch(() => null),
+            fetchSplitsOverview(userId).catch(() => ({ contacts: [], summary: {} }))
         ]);
 
         const upcomingRecurring = (recurringOverview?.items || [])
@@ -121,7 +124,15 @@ const getDashboard = async (req, res) => {
                       },
                       top_insights: (insightsOverview.insights || []).slice(0, 3),
                   }
-                : null
+                : null,
+
+            // 🤝 SPLIT EXPENSES & UDHAR SNAPSHOT
+            splits: {
+                summary: splitsOverview?.summary || {},
+                unsettled: (splitsOverview?.contacts || [])
+                    .filter((c) => c.status !== "settled")
+                    .slice(0, 4),
+            }
         });
 
     } catch (error) {

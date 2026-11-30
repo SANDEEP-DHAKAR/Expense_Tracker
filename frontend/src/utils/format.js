@@ -1,21 +1,51 @@
-export const currencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
+const CURRENCY_LOCALE_MAP = {
+  INR: "en-IN",
+  USD: "en-US",
+  EUR: "de-DE",
+  GBP: "en-GB",
+};
 
-export const compactCurrencyFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+const getActiveCurrencyConfig = () => {
+  try {
+    const currency = localStorage.getItem("app_currency") || "INR";
+    const locale =
+      localStorage.getItem("app_locale") ||
+      CURRENCY_LOCALE_MAP[currency] ||
+      "en-IN";
+    return { currency, locale };
+  } catch {
+    return { currency: "INR", locale: "en-IN" };
+  }
+};
+
+export function setCurrencyPreferences(currency = "INR", locale) {
+  const cleanCurrency = String(currency || "INR").toUpperCase();
+  const resolvedLocale =
+    locale || CURRENCY_LOCALE_MAP[cleanCurrency] || "en-IN";
+  try {
+    localStorage.setItem("app_currency", cleanCurrency);
+    localStorage.setItem("app_locale", resolvedLocale);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export const currencyFormatter = {
+  format: (value) => formatCurrency(value, false),
+};
+
+export const compactCurrencyFormatter = {
+  format: (value) => formatCurrency(value, true),
+};
 
 export function formatCurrency(value, compact = false) {
   const amount = Number(value || 0);
-  return compact
-    ? compactCurrencyFormatter.format(amount)
-    : currencyFormatter.format(amount);
+  const { currency, locale } = getActiveCurrencyConfig();
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    ...(compact ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }),
+  }).format(amount);
 }
 
 export function formatDate(value) {
@@ -35,7 +65,6 @@ export function formatInputDate(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    // If it's already a YYYY-MM-DD string
     if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
       return value.slice(0, 10);
     }

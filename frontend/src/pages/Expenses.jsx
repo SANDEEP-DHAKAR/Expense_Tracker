@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { Upload } from "lucide-react";
 import toast from "react-hot-toast";
 
 import AppShell from "../components/AppShell";
 import AddExpense from "../components/AddExpense";
 import ExpenseList from "../components/ExpenseList";
+import ImportExpensesModal from "../components/ImportExpensesModal";
 
 import { PanelSkeleton } from "../components/ui/Skeleton";
-import { PageHeader } from "../components/ui/Primitives";
+import { PageHeader, secondaryButtonClass } from "../components/ui/Primitives";
 
 import { getAccounts } from "../api/accounts";
 import { getCategories } from "../api/categories";
@@ -17,6 +19,7 @@ export default function Expenses() {
   const [categories, setCategories] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // FETCH DATA (safe + optimized)
   const fetchExpenses = useCallback(async () => {
@@ -93,6 +96,16 @@ export default function Expenses() {
           eyebrow="Expense Management"
           title="Expenses"
           description="Track, manage, search, and organize every transaction with a premium experience."
+          actions={
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className={`${secondaryButtonClass} border-emerald-200/80 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:text-emerald-300`}
+            >
+              <Upload size={15} />
+              <span>Import CSV</span>
+            </button>
+          }
         />
 
         {/* CONTENT */}
@@ -124,6 +137,14 @@ export default function Expenses() {
           </div>
         </div>
       </div>
+
+      <ImportExpensesModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        categories={categories}
+        accounts={accounts}
+        onImported={fetchExpenses}
+      />
     </AppShell>
   );
 }

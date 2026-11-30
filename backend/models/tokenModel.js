@@ -39,9 +39,24 @@ const revokeAllUserRefreshTokens = async (userId) => {
     await db.query(query, [userId]);
 };
 
+const getActiveUserSessions = async (userId) => {
+    const query = `
+        SELECT id, created_at, expires_at
+        FROM refresh_tokens
+        WHERE user_id = ?
+          AND revoked = FALSE
+          AND expires_at > NOW()
+        ORDER BY created_at DESC
+        LIMIT 20
+    `;
+    const [rows] = await db.query(query, [userId]);
+    return rows;
+};
+
 module.exports = {
     saveRefreshToken,
     findRefreshToken,
     revokeRefreshToken,
-    revokeAllUserRefreshTokens
+    revokeAllUserRefreshTokens,
+    getActiveUserSessions
 };

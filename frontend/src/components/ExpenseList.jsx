@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   Check,
   FileText,
+  Paperclip,
   Pencil,
   ReceiptText,
   RotateCcw,
@@ -22,6 +23,8 @@ import {
   exportExpenses,
   updateExpense,
 } from "../api/expenses";
+
+import ReceiptModal from "./ReceiptModal";
 
 import { controlClass } from "./ui/Primitives";
 
@@ -73,6 +76,12 @@ export default function ExpenseList({
   // Multi-select
   const [selectedIds, setSelectedIds] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [receiptExpenseId, setReceiptExpenseId] = useState(null);
+
+  const activeReceiptExpense = useMemo(
+    () => expenses.find((item) => item.id === receiptExpenseId) || null,
+    [expenses, receiptExpenseId]
+  );
 
   const itemsPerPage = 8;
 
@@ -442,6 +451,7 @@ export default function ExpenseList({
   };
 
   return (
+    <>
     <section className="overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/80 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-950/70">
       {/* HEADER */}
       <div className="border-b border-emerald-100/60 bg-gradient-to-r from-emerald-50/80 via-emerald-50/40 to-transparent p-5 sm:p-6 dark:border-emerald-900/20 dark:from-emerald-950/20">
@@ -936,6 +946,16 @@ export default function ExpenseList({
                               {expense.account_name}
                             </span>
                           )}
+                          {expense.receipt_id && (
+                            <button
+                              type="button"
+                              onClick={() => setReceiptExpenseId(expense.id)}
+                              className="inline-flex items-center gap-1 rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 transition hover:bg-violet-100 dark:border-violet-900/40 dark:bg-violet-950/40 dark:text-violet-300"
+                            >
+                              <Paperclip size={10} />
+                              {expense.receipt_mime === "application/pdf" ? "PDF" : "Bill"}
+                            </button>
+                          )}
                         </div>
                       </td>
 
@@ -954,6 +974,23 @@ export default function ExpenseList({
                       {/* ACTIONS */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setReceiptExpenseId(expense.id)}
+                            title={
+                              expense.receipt_id
+                                ? "View / manage bill receipt"
+                                : "Attach bill / receipt"
+                            }
+                            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border shadow-sm transition hover:scale-105 ${
+                              expense.receipt_id
+                                ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
+                                : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-violet-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+                            }`}
+                          >
+                            <Paperclip size={15} />
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => startEdit(expense)}
@@ -1135,6 +1172,16 @@ export default function ExpenseList({
                               {expense.account_name}
                             </span>
                           )}
+                          {expense.receipt_id && (
+                            <button
+                              type="button"
+                              onClick={() => setReceiptExpenseId(expense.id)}
+                              className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 font-medium text-violet-700 dark:bg-violet-950/40 dark:text-violet-300"
+                            >
+                              <Paperclip size={10} />
+                              {expense.receipt_mime === "application/pdf" ? "PDF Bill" : "Bill"}
+                            </button>
+                          )}
                           <span>•</span>
                           <span>{formatDate(expense.expense_date)}</span>
                         </div>
@@ -1148,7 +1195,20 @@ export default function ExpenseList({
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setReceiptExpenseId(expense.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        expense.receipt_id
+                          ? "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-900/40 dark:bg-violet-950/40 dark:text-violet-300"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      <Paperclip size={13} />
+                      {expense.receipt_id ? "View Bill" : "Attach Bill"}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => startEdit(expense)}
@@ -1213,5 +1273,14 @@ export default function ExpenseList({
         </div>
       )}
     </section>
+
+    {activeReceiptExpense && (
+      <ReceiptModal
+        expense={activeReceiptExpense}
+        onClose={() => setReceiptExpenseId(null)}
+        onUpdated={refresh}
+      />
+    )}
+    </>
   );
 }

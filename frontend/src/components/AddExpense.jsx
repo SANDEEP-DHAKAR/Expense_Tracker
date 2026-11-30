@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
+  FileText,
+  Paperclip,
   Plus,
   Sparkles,
+  Trash2,
   Wallet,
+  Wand2,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -12,6 +16,11 @@ import { addExpense } from "../api/expenses";
 import { getCategories } from "../api/categories";
 
 import { controlClass } from "./ui/Primitives";
+import {
+  compressAndReadReceiptFile,
+  formatFileSize,
+  parseUpiOrBillText,
+} from "../utils/receiptHelper";
 
 export default function AddExpense({
   refresh,
@@ -41,6 +50,12 @@ export default function AddExpense({
   const [loading, setLoading] =
     useState(false);
 
+  const fileInputRef = useRef(null);
+  const [receipt, setReceipt] = useState(null);
+  const [processingReceipt, setProcessingReceipt] = useState(false);
+  const [showSmsParser, setShowSmsParser] = useState(false);
+  const [smsText, setSmsText] = useState("");
+
   useEffect(() => {
     if (providedCategories) {
       setCategories(providedCategories);
@@ -69,6 +84,44 @@ export default function AddExpense({
 
     fetchCategories();
   }, [providedCategories]);
+
+  const handleReceiptSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      setProcessingReceipt(true);
+      const prepared = await compressAndReadReceiptFile(file);
+      setReceipt(prepared);
+      toast.success("Receipt ready to attach");
+    } catch (err) {
+      toast.error(err?.message || "Could not process receipt file");
+    } finally {
+      setProcessingReceipt(false);
+    }
+  };
+
+  const handleParseSms = () => {
+    if (!smsText.trim()) {
+      toast.error("Paste a UPI or Bank SMS message first");
+      return;
+    }
+
+    const parsed = parseUpiOrBillText(smsText, categories);
+    if (parsed.matchedFields === 0) {
+      toast.error("Could not detect amount or merchant in this text");
+      return;
+    }
+
+    if (parsed.note) setTitle(parsed.note);
+    if (parsed.amount) setAmount(parsed.amount);
+    if (parsed.expenseDate) setDate(parsed.expenseDate);
+    if (parsed.categoryId) setCategoryId(parsed.categoryId);
+
+    toast.success(`Auto-filled ${parsed.matchedFields} field(s) from text`);
+    setShowSmsParser(false);
+  };
 
   const handleAdd = async (event) => {
     event?.preventDefault();
@@ -102,6 +155,7 @@ export default function AddExpense({
         expenseDate: date,
         categoryId: Number(categoryId),
         ...(effectiveAccountId ? { accountId: Number(effectiveAccountId) } : {}),
+        ...(receipt ? { receipt } : {}),
         note: title.trim(),
       });
 
@@ -114,6 +168,8 @@ export default function AddExpense({
       );
 
       setCategoryId("");
+      setReceipt(null);
+      setSmsText("");
 
       toast.success(
         "Expense added successfully"
@@ -172,6 +228,52 @@ export default function AddExpense({
 
       {/* FORM */}
       <div className="relative z-10 space-y-4">
+        {/* SMART SMS / BILL AUTO-FILL */}
+        <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <Wand2 size={14} />
+              Smart UPI / Bank SMS Auto-Fill
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSmsParser((prev) => !prev)}
+              className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
+            >
+              {showSmsParser ? "Hide" : "Paste SMS"}
+            </button>
+          </div>
+
+          {showSmsParser && (
+            <div className="mt-3 space-y-2.5">
+              <textarea
+                rows={3}
+                value={smsText}
+                onChange={(e) => setSmsText(e.target.value)}
+                placeholder="e.g. Rs. 450.00 debited via UPI to Swiggy on 30-11-2026 Ref 123456"
+                className={`w-full rounded-xl p-3 text-xs ${controlClass}`}
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSmsText("")}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={handleParseSms}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  <Wand2 size={13} />
+                  Parse & Auto-Fill
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* NOTE */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
@@ -274,6 +376,68 @@ export default function AddExpense({
                 ))}
               </select>
             </div>
+          )}
+        </div>
+
+        {/* RECEIPT ATTACHMENT (OPTIONAL) */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+            Bill / Receipt (Optional)
+          </label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={handleReceiptSelect}
+            className="hidden"
+          />
+
+          {receipt ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+              <div className="flex min-w-0 items-center gap-3">
+                {receipt.mimeType === "application/pdf" ? (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                    <FileText size={20} />
+                  </div>
+                ) : (
+                  <img
+                    src={receipt.dataUrl}
+                    alt={receipt.fileName}
+                    className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover dark:border-slate-700"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    {receipt.fileName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {receipt.mimeType === "application/pdf" ? "PDF" : "Compressed Image"} •{" "}
+                    {formatFileSize(receipt.fileSize)}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setReceipt(null)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/40 dark:bg-slate-900 dark:text-rose-400"
+              >
+                <Trash2 size={13} />
+                Remove
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={processingReceipt}
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs font-semibold text-slate-600 transition hover:border-emerald-400 hover:bg-emerald-50/40 hover:text-emerald-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300 dark:hover:border-emerald-600 dark:hover:text-emerald-300"
+            >
+              <Paperclip size={15} />
+              {processingReceipt
+                ? "Compressing receipt..."
+                : "Attach Receipt (JPG, PNG, WEBP or PDF <= 1.5MB)"}
+            </button>
           )}
         </div>
 

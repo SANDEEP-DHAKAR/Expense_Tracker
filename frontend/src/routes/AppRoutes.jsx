@@ -10,6 +10,8 @@ import Recurring from "../pages/Recurring";
 import Accounts from "../pages/Accounts";
 import Goals from "../pages/Goals";
 import Insights from "../pages/Insights";
+import Settings from "../pages/Settings";
+import Splits from "../pages/Splits";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
@@ -124,6 +126,22 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute>
               <Insights />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <Settings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/splits"
+          element={
+            <ProtectedRoute>
+              <Splits />
             </ProtectedRoute>
           }
         />

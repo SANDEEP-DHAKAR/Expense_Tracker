@@ -24,6 +24,8 @@ const getExpenses = async (
     {
         startDate,
         endDate,
+        minAmount,
+        maxAmount,
         search,
         categoryId,
         page = 1,
@@ -70,6 +72,20 @@ const getExpenses = async (
         countParams.push(searchValue, searchValue);
     }
 
+    if (minAmount !== undefined && minAmount !== '' && !Number.isNaN(Number(minAmount))) {
+        query += ` AND e.amount >= ?`;
+        countQuery += ` AND e.amount >= ?`;
+        params.push(Number(minAmount));
+        countParams.push(Number(minAmount));
+    }
+
+    if (maxAmount !== undefined && maxAmount !== '' && !Number.isNaN(Number(maxAmount))) {
+        query += ` AND e.amount <= ?`;
+        countQuery += ` AND e.amount <= ?`;
+        params.push(Number(maxAmount));
+        countParams.push(Number(maxAmount));
+    }
+
     if (startDate && endDate) {
         query += ` AND e.expense_date BETWEEN ? AND ?`;
         countQuery += ` AND e.expense_date BETWEEN ? AND ?`;
@@ -106,6 +122,8 @@ const getExpensesForExport = async (
     {
         startDate,
         endDate,
+        minAmount,
+        maxAmount,
         search,
         categoryId,
         sortBy = 'expense_date',
@@ -134,6 +152,16 @@ const getExpensesForExport = async (
         query += ` AND (e.note LIKE ? OR c.name LIKE ?)`;
         const searchValue = `%${search}%`;
         params.push(searchValue, searchValue);
+    }
+
+    if (minAmount !== undefined && minAmount !== '' && !Number.isNaN(Number(minAmount))) {
+        query += ` AND e.amount >= ?`;
+        params.push(Number(minAmount));
+    }
+
+    if (maxAmount !== undefined && maxAmount !== '' && !Number.isNaN(Number(maxAmount))) {
+        query += ` AND e.amount <= ?`;
+        params.push(Number(maxAmount));
     }
 
     if (startDate && endDate) {
@@ -217,11 +245,24 @@ const deleteExpense = async (id, userId) => {
     return result;
 };
 
+// 🗑️ BULK DELETE EXPENSES
+const bulkDeleteExpenses = async (ids, userId) => {
+    const placeholders = ids.map(() => '?').join(', ');
+    const query = `
+        DELETE FROM expenses
+        WHERE user_id = ? AND id IN (${placeholders})
+    `;
+
+    const [result] = await db.query(query, [userId, ...ids]);
+    return result;
+};
+
 module.exports = {
     createExpense,
     getExpenses,
     getExpensesForExport,
     getExpensesByCategory,
     updateExpense,
-    deleteExpense
+    deleteExpense,
+    bulkDeleteExpenses
 };

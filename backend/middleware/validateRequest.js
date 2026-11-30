@@ -128,6 +128,18 @@ const validateNumericIdParam = (paramKey) => (req, res, next) => {
     return next();
 };
 
+const validateBulkDeleteBody = (req, res, next) => {
+    const { ids } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500) {
+        return badRequest(res, ["ids must be a non-empty array of up to 500 IDs"]);
+    }
+    const invalid = ids.some((id) => !Number.isInteger(Number(id)) || Number(id) <= 0);
+    if (invalid) {
+        return badRequest(res, ["All ids must be positive integers"]);
+    }
+    return next();
+};
+
 module.exports = {
     validateSignup,
     validateLogin,
@@ -138,4 +150,5 @@ module.exports = {
     validateCategoryBody,
     validateBudgetBody,
     validateNumericIdParam,
+    validateBulkDeleteBody,
 };

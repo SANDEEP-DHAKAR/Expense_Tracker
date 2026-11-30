@@ -3,6 +3,7 @@ const {
     fetchExpenses,
     exportExpenses: exportExpensesService,
     removeExpense,
+    removeBulkExpenses,
     editExpense,
     fetchExpensesByCategory
 } = require("../services/expenseService");
@@ -145,11 +146,25 @@ const remove = async (req, res) => {
     }
 };
 
+// 🗑️ BULK DELETE EXPENSES
+const bulkRemove = async (req, res) => {
+    try {
+        const result = await removeBulkExpenses(req.body.ids, req.user.id);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     create,
     getAll,
     exportExpenses,
     remove,
+    bulkRemove,
     edit,
     getByCategory
 };

@@ -1,33 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowDownToLine,
+  ArrowUpDown,
+  Check,
+  FileText,
   Pencil,
+  ReceiptText,
+  RotateCcw,
   Search,
+  SlidersHorizontal,
+  Tag,
   Trash2,
   X,
-  ReceiptText,
-  Check,
-  Tag,
-  Calendar,
-  RotateCcw,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 
 import {
+  bulkDeleteExpenses,
   deleteExpense,
+  exportExpenses,
   updateExpense,
 } from "../api/expenses";
 
-import {
-  controlClass,
-  secondaryButtonClass,
-} from "./ui/Primitives";
+import { controlClass } from "./ui/Primitives";
 
 import {
   formatCurrency,
   formatDate,
   formatInputDate,
 } from "../utils/format";
+import { printExpenseStatementPdf } from "../utils/exportPdf";
+
+const SORT_OPTIONS = [
+  { value: "date_desc", label: "Newest First", sortBy: "expense_date", order: "desc" },
+  { value: "date_asc", label: "Oldest First", sortBy: "expense_date", order: "asc" },
+  { value: "amount_desc", label: "Highest Amount", sortBy: "amount", order: "desc" },
+  { value: "amount_asc", label: "Lowest Amount", sortBy: "amount", order: "asc" },
+];
 
 export default function ExpenseList({
   expenses = [],
@@ -44,23 +54,37 @@ export default function ExpenseList({
   });
 
   const [loading, setLoading] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+
+  // Filters & sorting
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [sortOption, setSortOption] = useState("date_desc");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  // Multi-select
+  const [selectedIds, setSelectedIds] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = 8;
 
-  // Reset page on filter change
+  // Reset page & selection on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, categoryFilter, dateFilter]);
+    setSelectedIds([]);
+  }, [search, categoryFilter, startDate, endDate, minAmount, maxAmount, sortOption]);
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this expense?")) return;
 
     try {
       await deleteExpense(id);
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
       toast.success("Expense deleted");
       await refresh?.();
     } catch (err) {
@@ -68,6 +92,33 @@ export default function ExpenseList({
       toast.error(
         err?.response?.data?.message || "Delete failed"
       );
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete ${selectedIds.length} selected expense${selectedIds.length > 1 ? "s" : ""}?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setBulkDeleting(true);
+      const res = await bulkDeleteExpenses(selectedIds);
+      const count = res?.data?.deletedCount ?? selectedIds.length;
+      setSelectedIds([]);
+      toast.success(`${count} expense(s) deleted`);
+      await refresh?.();
+    } catch (err) {
+      console.error("BULK DELETE ERROR:", err);
+      toast.error(
+        err?.response?.data?.message || "Bulk delete failed"
+      );
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -135,9 +186,45 @@ export default function ExpenseList({
     }
   };
 
-  // Filtered expenses
+  const applyDatePreset = (preset) => {
+    const now = new Date();
+    const toIso = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+
+    if (preset === "all") {
+      setStartDate("");
+      setEndDate("");
+      return;
+    }
+    if (preset === "this_month") {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      setStartDate(toIso(start));
+      setEndDate(toIso(now));
+      return;
+    }
+    if (preset === "last_7") {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 6);
+      setStartDate(toIso(start));
+      setEndDate(toIso(now));
+      return;
+    }
+    if (preset === "last_30") {
+      const start = new Date(now);
+      start.setDate(now.getDate() - 29);
+      setStartDate(toIso(start));
+      setEndDate(toIso(now));
+    }
+  };
+
+  // Filtered + sorted expenses
   const filteredExpenses = useMemo(() => {
-    return (expenses || [])
+    const minVal = minAmount !== "" ? Number(minAmount) : null;
+    const maxVal = maxAmount !== "" ? Number(maxAmount) : null;
+
+    const list = (expenses || [])
       .filter((expense) => expense && expense.id)
       .filter((expense) => {
         const note = (expense.note || expense.description || "").toLowerCase();
@@ -148,29 +235,59 @@ export default function ExpenseList({
         ).toLowerCase();
         const searchLower = search.trim().toLowerCase();
 
-        // Search match
         const matchSearch =
           !searchLower ||
           note.includes(searchLower) ||
           categoryName.includes(searchLower) ||
           String(expense.amount || "").includes(searchLower);
 
-        // Category filter match
         const matchCategory =
           !categoryFilter ||
-          String(expense.category_id) === String(categoryFilter) ||
-          categoryName === categoryFilter.toLowerCase();
+          String(expense.category_id) === String(categoryFilter);
 
-        // Date filter match (safe local date comparison)
         const expenseFormattedDate = formatInputDate(expense.expense_date);
-        const matchDate =
-          !dateFilter || expenseFormattedDate === dateFilter;
+        const matchStart = !startDate || expenseFormattedDate >= startDate;
+        const matchEnd = !endDate || expenseFormattedDate <= endDate;
 
-        return matchSearch && matchCategory && matchDate;
+        const amt = Number(expense.amount || 0);
+        const matchMin = minVal === null || Number.isNaN(minVal) || amt >= minVal;
+        const matchMax = maxVal === null || Number.isNaN(maxVal) || amt <= maxVal;
+
+        return (
+          matchSearch &&
+          matchCategory &&
+          matchStart &&
+          matchEnd &&
+          matchMin &&
+          matchMax
+        );
       });
-  }, [expenses, search, categoryFilter, dateFilter]);
 
-  // Total matching amount
+    return [...list].sort((a, b) => {
+      if (sortOption === "amount_desc") {
+        return Number(b.amount || 0) - Number(a.amount || 0);
+      }
+      if (sortOption === "amount_asc") {
+        return Number(a.amount || 0) - Number(b.amount || 0);
+      }
+      const dateA = formatInputDate(a.expense_date);
+      const dateB = formatInputDate(b.expense_date);
+      if (sortOption === "date_asc") {
+        return dateA.localeCompare(dateB) || Number(a.id) - Number(b.id);
+      }
+      return dateB.localeCompare(dateA) || Number(b.id) - Number(a.id);
+    });
+  }, [
+    expenses,
+    search,
+    categoryFilter,
+    startDate,
+    endDate,
+    minAmount,
+    maxAmount,
+    sortOption,
+  ]);
+
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce(
       (sum, exp) => sum + Number(exp.amount || 0),
@@ -178,7 +295,13 @@ export default function ExpenseList({
     );
   }, [filteredExpenses]);
 
-  // Pagination
+  const selectedAmount = useMemo(() => {
+    const idSet = new Set(selectedIds);
+    return filteredExpenses
+      .filter((e) => idSet.has(e.id))
+      .reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
+  }, [filteredExpenses, selectedIds]);
+
   const totalPages = Math.max(
     Math.ceil(filteredExpenses.length / itemsPerPage),
     1
@@ -189,47 +312,174 @@ export default function ExpenseList({
     return filteredExpenses.slice(start, start + itemsPerPage);
   }, [filteredExpenses, currentPage]);
 
-  const hasActiveFilters = Boolean(search || categoryFilter || dateFilter);
+  const pageIds = useMemo(
+    () => paginatedExpenses.map((e) => e.id),
+    [paginatedExpenses]
+  );
+
+  const allPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectPage = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedIds(filteredExpenses.map((e) => e.id));
+  };
+
+  const advancedFilterCount = [startDate, endDate, minAmount, maxAmount].filter(
+    Boolean
+  ).length;
+
+  const hasActiveFilters = Boolean(
+    search || categoryFilter || advancedFilterCount > 0
+  );
 
   const clearFilters = () => {
     setSearch("");
     setCategoryFilter("");
-    setDateFilter("");
+    setStartDate("");
+    setEndDate("");
+    setMinAmount("");
+    setMaxAmount("");
+    setSortOption("date_desc");
+  };
+
+  const activeSortMeta =
+    SORT_OPTIONS.find((opt) => opt.value === sortOption) || SORT_OPTIONS[0];
+
+  const handleExportCsv = async () => {
+    if (filteredExpenses.length === 0) return;
+
+    try {
+      setExportingCsv(true);
+      const res = await exportExpenses({
+        ...(search.trim() ? { search: search.trim() } : {}),
+        ...(categoryFilter ? { categoryId: categoryFilter } : {}),
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+        ...(minAmount !== "" ? { minAmount } : {}),
+        ...(maxAmount !== "" ? { maxAmount } : {}),
+        sortBy: activeSortMeta.sortBy,
+        order: activeSortMeta.order,
+      });
+
+      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "expenses-export.csv");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success("Expenses exported to CSV");
+    } catch (err) {
+      console.error("EXPORT CSV ERROR:", err);
+      toast.error(err?.response?.data?.message || "Failed to export CSV");
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const handleExportPdf = () => {
+    if (filteredExpenses.length === 0) return;
+
+    const selectedCategoryName = categories.find(
+      (c) => String(c.id) === String(categoryFilter)
+    )?.name;
+
+    const filterParts = [];
+    if (selectedCategoryName) filterParts.push(`Category: ${selectedCategoryName}`);
+    if (startDate || endDate) {
+      filterParts.push(`Dates: ${startDate || "Start"} to ${endDate || "Today"}`);
+    }
+    if (minAmount || maxAmount) {
+      filterParts.push(`Amount: ${minAmount || 0} - ${maxAmount || "Any"}`);
+    }
+    if (search.trim()) filterParts.push(`Search: "${search.trim()}"`);
+
+    try {
+      printExpenseStatementPdf({
+        expenses: filteredExpenses,
+        totalAmount: totalFilteredAmount,
+        filterSummary: filterParts.length
+          ? filterParts.join(" • ")
+          : "All Recorded Expenses",
+      });
+    } catch (err) {
+      console.error("EXPORT PDF ERROR:", err);
+      toast.error("Unable to generate PDF statement");
+    }
   };
 
   return (
     <section className="overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/80 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-950/70">
       {/* HEADER */}
       <div className="border-b border-emerald-100/60 bg-gradient-to-r from-emerald-50/80 via-emerald-50/40 to-transparent p-5 sm:p-6 dark:border-emerald-900/20 dark:from-emerald-950/20">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          {/* TITLE & SUMMARY */}
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-lg shadow-emerald-500/30">
-              <ReceiptText size={24} />
+        <div className="flex flex-col gap-4">
+          {/* TOP ROW: TITLE + EXPORT BUTTONS */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-lg shadow-emerald-500/30">
+                <ReceiptText size={24} />
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                  Expense History
+                </h2>
+
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+                  {filteredExpenses.length}{" "}
+                  {filteredExpenses.length === 1 ? "transaction" : "transactions"}
+                  {" • "}
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Total: {formatCurrency(totalFilteredAmount)}
+                  </span>
+                </p>
+              </div>
             </div>
 
-            <div>
-              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-                Expense History
-              </h2>
+            {/* EXPORT ACTIONS */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={exportingCsv || filteredExpenses.length === 0}
+                className="inline-flex h-10 items-center gap-1.5 rounded-2xl border border-emerald-200/80 bg-white/90 px-3.5 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900/40 dark:bg-slate-900/80 dark:text-emerald-300 dark:hover:bg-slate-800 sm:text-sm"
+              >
+                <ArrowDownToLine size={15} />
+                <span>{exportingCsv ? "Exporting..." : "Export CSV"}</span>
+              </button>
 
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-                {filteredExpenses.length}{" "}
-                {filteredExpenses.length === 1
-                  ? "transaction"
-                  : "transactions"}
-                {" • "}
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  Total: {formatCurrency(totalFilteredAmount)}
-                </span>
-              </p>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={filteredExpenses.length === 0}
+                className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-700 px-3.5 text-xs font-semibold text-white shadow-md shadow-emerald-500/20 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              >
+                <FileText size={15} />
+                <span>PDF Statement</span>
+              </button>
             </div>
           </div>
 
-          {/* FILTERS */}
+          {/* PRIMARY FILTER BAR */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Search Input */}
-            <div className="relative min-w-[170px] flex-1 sm:w-64 sm:flex-none">
+            <div className="relative min-w-[180px] flex-1 sm:min-w-[220px]">
               <Search
                 size={16}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500"
@@ -237,7 +487,7 @@ export default function ExpenseList({
               <input
                 type="text"
                 value={search}
-                placeholder="Search note or category..."
+                placeholder="Search note, category, or amount..."
                 onChange={(e) => setSearch(e.target.value)}
                 className={`h-10 w-full rounded-2xl border-emerald-200/70 bg-white/90 pl-9 pr-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
               />
@@ -248,24 +498,54 @@ export default function ExpenseList({
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className={`h-10 min-w-[130px] rounded-2xl border-emerald-200/70 bg-white/90 px-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
+                className={`h-10 min-w-[140px] rounded-2xl border-emerald-200/70 bg-white/90 px-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
               >
                 <option value="">All Categories</option>
                 {categories.map((cat) => (
-                  <option key={cat.id} value={cat.name}>
+                  <option key={cat.id} value={String(cat.id)}>
                     {cat.name}
                   </option>
                 ))}
               </select>
             )}
 
-            {/* Date Picker Filter */}
-            <input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className={`h-10 rounded-2xl border-emerald-200/70 bg-white/90 px-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
-            />
+            {/* Sort Dropdown */}
+            <div className="relative flex items-center">
+              <ArrowUpDown
+                size={14}
+                className="pointer-events-none absolute left-3 text-emerald-600 dark:text-emerald-400"
+              />
+              <select
+                value={sortOption}
+                onChange={(e) => setSortOption(e.target.value)}
+                className={`h-10 rounded-2xl border-emerald-200/70 bg-white/90 pl-8 pr-3 text-xs font-medium shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Advanced Filters Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((prev) => !prev)}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-semibold shadow-sm transition sm:text-sm ${
+                showAdvancedFilters || advancedFilterCount > 0
+                  ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  : "border-emerald-200/70 bg-white/90 text-slate-700 hover:bg-emerald-50/60 dark:border-emerald-900/30 dark:bg-slate-900/80 dark:text-slate-300"
+              }`}
+            >
+              <SlidersHorizontal size={14} />
+              <span>Filters</span>
+              {advancedFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white">
+                  {advancedFilterCount}
+                </span>
+              )}
+            </button>
 
             {/* Reset Filter Button */}
             {hasActiveFilters && (
@@ -279,6 +559,130 @@ export default function ExpenseList({
               </button>
             )}
           </div>
+
+          {/* COLLAPSIBLE ADVANCED FILTERS */}
+          {showAdvancedFilters && (
+            <div className="rounded-2xl border border-emerald-200/60 bg-white/75 p-4 shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/70">
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Quick Range:
+                </span>
+                {[
+                  { id: "this_month", label: "This Month" },
+                  { id: "last_7", label: "Last 7 Days" },
+                  { id: "last_30", label: "Last 30 Days" },
+                  { id: "all", label: "All Time" },
+                ].map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyDatePreset(preset.id)}
+                    className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    From Date
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className={`h-10 w-full rounded-xl ${controlClass}`}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    To Date
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className={`h-10 w-full rounded-xl ${controlClass}`}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Min Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 100"
+                    value={minAmount}
+                    onChange={(e) => setMinAmount(e.target.value)}
+                    className={`h-10 w-full rounded-xl ${controlClass}`}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Max Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 5000"
+                    value={maxAmount}
+                    onChange={(e) => setMaxAmount(e.target.value)}
+                    className={`h-10 w-full rounded-xl ${controlClass}`}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* BULK SELECTION ACTION BAR */}
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/90 px-4 py-3 text-xs shadow-sm dark:border-rose-900/40 dark:bg-rose-950/30 sm:text-sm">
+              <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
+                <span className="inline-flex items-center rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                  {selectedIds.length} selected
+                </span>
+                <span>
+                  Selected Total:{" "}
+                  <strong className="text-rose-700 dark:text-rose-300">
+                    {formatCurrency(selectedAmount)}
+                  </strong>
+                </span>
+                {selectedIds.length < filteredExpenses.length && (
+                  <button
+                    type="button"
+                    onClick={selectAllFiltered}
+                    className="ml-1 text-xs font-bold text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-300"
+                  >
+                    Select all {filteredExpenses.length} matching
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={handleBulkDelete}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-60"
+                >
+                  <Trash2 size={14} />
+                  {bulkDeleting
+                    ? "Deleting..."
+                    : `Delete (${selectedIds.length})`}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -295,7 +699,7 @@ export default function ExpenseList({
 
           <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
             {hasActiveFilters
-              ? "Try adjusting or clearing your search and date filters."
+              ? "Try adjusting or clearing your search, date range, or amount filters."
               : "Transactions will appear here once you start adding expenses."}
           </p>
 
@@ -317,10 +721,19 @@ export default function ExpenseList({
             <table className="w-full text-left">
               <thead className="border-b border-emerald-100/60 bg-emerald-50/50 text-xs font-bold uppercase tracking-[0.14em] text-emerald-800 dark:border-emerald-900/20 dark:bg-emerald-950/20 dark:text-emerald-300">
                 <tr>
-                  <th className="px-6 py-4">Expense</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Date</th>
-                  <th className="px-6 py-4 text-right">Amount</th>
+                  <th className="w-12 py-4 pl-6 pr-2">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectPage}
+                      aria-label="Select all expenses on page"
+                      className="h-4 w-4 cursor-pointer rounded border-emerald-300 text-emerald-600 accent-emerald-600"
+                    />
+                  </th>
+                  <th className="px-4 py-4">Expense</th>
+                  <th className="px-4 py-4">Category</th>
+                  <th className="px-4 py-4">Date</th>
+                  <th className="px-4 py-4 text-right">Amount</th>
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -328,6 +741,7 @@ export default function ExpenseList({
               <tbody className="divide-y divide-emerald-100/60 dark:divide-emerald-900/20">
                 {paginatedExpenses.map((expense) => {
                   const isEditing = editingId === expense.id;
+                  const isSelected = selectedIds.includes(expense.id);
 
                   if (isEditing) {
                     return (
@@ -335,8 +749,9 @@ export default function ExpenseList({
                         key={expense.id}
                         className="bg-emerald-50/40 dark:bg-emerald-950/30"
                       >
+                        <td className="py-4 pl-6 pr-2" />
                         {/* EDIT NOTE */}
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4">
                           <input
                             type="text"
                             placeholder="Expense note"
@@ -349,7 +764,7 @@ export default function ExpenseList({
                         </td>
 
                         {/* EDIT CATEGORY */}
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4">
                           <select
                             value={editData.categoryId}
                             onChange={(e) =>
@@ -367,7 +782,7 @@ export default function ExpenseList({
                         </td>
 
                         {/* EDIT DATE */}
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4">
                           <input
                             type="date"
                             value={editData.expenseDate}
@@ -379,7 +794,7 @@ export default function ExpenseList({
                         </td>
 
                         {/* EDIT AMOUNT */}
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-4 py-4 text-right">
                           <input
                             type="number"
                             step="0.01"
@@ -423,10 +838,24 @@ export default function ExpenseList({
                   return (
                     <tr
                       key={expense.id}
-                      className="group transition-colors duration-150 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/10"
+                      className={`group transition-colors duration-150 ${
+                        isSelected
+                          ? "bg-emerald-50/70 dark:bg-emerald-950/25"
+                          : "hover:bg-emerald-50/50 dark:hover:bg-emerald-950/10"
+                      }`}
                     >
+                      <td className="py-4 pl-6 pr-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(expense.id)}
+                          aria-label={`Select expense ${expense.note || expense.id}`}
+                          className="h-4 w-4 cursor-pointer rounded border-emerald-300 text-emerald-600 accent-emerald-600"
+                        />
+                      </td>
+
                       {/* EXPENSE NOTE */}
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-3.5">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-green-600/15 text-emerald-700 dark:text-emerald-300">
                             <ReceiptText size={18} />
@@ -443,7 +872,7 @@ export default function ExpenseList({
                       </td>
 
                       {/* CATEGORY */}
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/40 dark:text-emerald-300">
                           <Tag size={11} />
                           {expense.category_name ||
@@ -453,12 +882,12 @@ export default function ExpenseList({
                       </td>
 
                       {/* DATE */}
-                      <td className="px-6 py-4 text-sm font-medium text-slate-500 dark:text-slate-400">
+                      <td className="px-4 py-4 text-sm font-medium text-slate-500 dark:text-slate-400">
                         {formatDate(expense.expense_date)}
                       </td>
 
                       {/* AMOUNT */}
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-4 py-4 text-right">
                         <span className="inline-flex items-center rounded-full bg-emerald-100/90 px-3.5 py-1.5 text-sm font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                           {formatCurrency(expense.amount)}
                         </span>
@@ -497,6 +926,7 @@ export default function ExpenseList({
           <div className="space-y-3 p-4 md:hidden">
             {paginatedExpenses.map((expense) => {
               const isEditing = editingId === expense.id;
+              const isSelected = selectedIds.includes(expense.id);
 
               if (isEditing) {
                 return (
@@ -593,13 +1023,21 @@ export default function ExpenseList({
               return (
                 <div
                   key={expense.id}
-                  className="rounded-2xl border border-emerald-100/80 bg-white/90 p-4 shadow-sm transition dark:border-emerald-900/30 dark:bg-slate-900/80"
+                  className={`rounded-2xl border p-4 shadow-sm transition ${
+                    isSelected
+                      ? "border-emerald-400 bg-emerald-50/70 dark:border-emerald-700 dark:bg-emerald-950/30"
+                      : "border-emerald-100/80 bg-white/90 dark:border-emerald-900/30 dark:bg-slate-900/80"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                        <ReceiptText size={18} />
-                      </div>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelectOne(expense.id)}
+                        aria-label={`Select expense ${expense.note || expense.id}`}
+                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-emerald-300 text-emerald-600 accent-emerald-600"
+                      />
                       <div className="min-w-0">
                         <h4 className="font-bold text-slate-900 dark:text-white">
                           {expense.note ||

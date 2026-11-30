@@ -19,3 +19,7 @@ export const updateExpense = (id, data) =>
 
 // ❌ Delete
 export const deleteExpense = (id) => api.delete(`/expenses/${id}`);
+
+// 🗑️ Bulk delete
+export const bulkDeleteExpenses = (ids) =>
+  api.post("/expenses/bulk-delete", { ids });

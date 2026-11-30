@@ -5,6 +5,7 @@ const {
     getExpenses,
     getExpensesForExport,
     deleteExpense,
+    bulkDeleteExpenses,
     updateExpense,
     getExpensesByCategory
 } = require("../models/expenseModel");
@@ -193,11 +194,37 @@ const removeExpense = async (id, userId) => {
     };
 };
 
+// 🗑️ BULK DELETE EXPENSES
+const removeBulkExpenses = async (ids, userId) => {
+    const cleanIds = Array.from(
+        new Set(
+            (ids || [])
+                .map((id) => Number(id))
+                .filter((id) => Number.isInteger(id) && id > 0)
+        )
+    );
+
+    if (cleanIds.length === 0) {
+        const error = new Error("At least one valid expense ID is required");
+        error.status = 400;
+        throw error;
+    }
+
+    const result = await bulkDeleteExpenses(cleanIds, userId);
+
+    return {
+        success: true,
+        deletedCount: result.affectedRows || 0,
+        message: `${result.affectedRows || 0} expense(s) deleted successfully`,
+    };
+};
+
 module.exports = {
     addExpense,
     fetchExpenses,
     exportExpenses,
     fetchExpensesByCategory,
     removeExpense,
+    removeBulkExpenses,
     editExpense,
 };

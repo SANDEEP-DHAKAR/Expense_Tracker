@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 
 const authMiddleware = require('../middleware/authMiddleware');
-const { validateExpenseBody, validateNumericIdParam } = require("../middleware/validateRequest");
+const { validateExpenseBody, validateNumericIdParam, validateBulkDeleteBody } = require("../middleware/validateRequest");
 
 const {
     create,
     getAll,
     remove,
+    bulkRemove,
     edit,
     getByCategory,
     exportExpenses
@@ -24,6 +25,9 @@ router.get('/', getAll);
 
 // 📤 Export expenses
 router.get('/export', exportExpenses);
+
+// 🗑️ Bulk delete expenses
+router.post('/bulk-delete', validateBulkDeleteBody, bulkRemove);
 
 // 🔥 Get expenses with category name (👈 upar lao)
 router.get('/category/:categoryId', validateNumericIdParam("categoryId"), getByCategory);

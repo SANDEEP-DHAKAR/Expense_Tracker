@@ -59,6 +59,7 @@ app.get("/api", (req, res) => {
       testDb: "/test-db",
       auth: "/api/auth",
       expenses: "/api/expenses",
+      incomes: "/api/incomes",
       dashboard: "/api/dashboard",
     },
   });
@@ -85,6 +86,7 @@ app.get("/test-db", async (req, res) => {
 app.use("/api/auth", apiLimiter, require("./routes/authRoutes"));
 app.use("/api/protected", require("./routes/protectedRoutes"));
 app.use("/api/expenses", require("./routes/expenseRoutes"));
+app.use("/api/incomes", require("./routes/incomeRoutes"));
 app.use("/api/categories", require("./routes/categoryRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/budgets", require("./routes/budgetRoutes"));

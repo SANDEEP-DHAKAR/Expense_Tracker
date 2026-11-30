@@ -1,0 +1,128 @@
+const {
+    addIncome,
+    fetchIncomes,
+    fetchIncomeSummary,
+    exportIncomes: exportIncomesService,
+    editIncome,
+    removeIncome,
+} = require("../services/incomeService");
+
+const create = async (req, res) => {
+    try {
+        const result = await addIncome(req.user.id, req.body);
+        return res.status(201).json({
+            success: true,
+            message: "Income added successfully",
+            data: result,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const getAll = async (req, res) => {
+    try {
+        const result = await fetchIncomes(req.user.id, req.query);
+        return res.status(200).json({
+            success: true,
+            ...result,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const getSummary = async (req, res) => {
+    try {
+        const summary = await fetchIncomeSummary(req.user.id);
+        return res.status(200).json({
+            success: true,
+            data: summary,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const exportIncomes = async (req, res) => {
+    try {
+        const data = await exportIncomesService(req.user.id, req.query);
+
+        const header = [
+            "Income ID",
+            "Source",
+            "Amount",
+            "Note",
+            "Income Date",
+            "Created At",
+        ];
+
+        const rows = data.map((row) => [
+            row.id,
+            row.source || "",
+            row.amount,
+            row.note || "",
+            row.income_date ? new Date(row.income_date).toISOString().slice(0, 10) : "",
+            row.created_at ? new Date(row.created_at).toISOString() : "",
+        ]);
+
+        const csv = [header, ...rows]
+            .map((line) => line.map((item) => `"${String(item).replace(/"/g, '""')}"`).join(","))
+            .join("\n");
+
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", 'attachment; filename="incomes-export.csv"');
+        return res.send(csv);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const edit = async (req, res) => {
+    try {
+        const result = await editIncome(req.params.id, req.user.id, req.body);
+        return res.status(200).json({
+            success: true,
+            message: "Income updated successfully",
+            data: result,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const remove = async (req, res) => {
+    try {
+        const result = await removeIncome(req.params.id, req.user.id);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+module.exports = {
+    create,
+    getAll,
+    getSummary,
+    exportIncomes,
+    edit,
+    remove,
+};

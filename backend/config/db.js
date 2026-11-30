@@ -73,7 +73,34 @@ const REQUIRED_TABLES = [
     'password_reset_tokens'
 ];
 
-// Auto-initialize missing tables from schema.sql
+let featureTablesPromise = null;
+
+// Auto-initialize missing tables from schema.sql + safe incremental feature tables
+const ensureFeatureTables = async () => {
+    if (!featureTablesPromise) {
+        featureTablesPromise = db.query(`
+            CREATE TABLE IF NOT EXISTS incomes (
+                id INT NOT NULL AUTO_INCREMENT,
+                user_id INT NOT NULL,
+                source VARCHAR(100) NOT NULL,
+                amount DECIMAL(10,2) NOT NULL,
+                note VARCHAR(255) DEFAULT NULL,
+                income_date DATE NOT NULL,
+                created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY idx_incomes_user_id (user_id),
+                KEY idx_incomes_date (income_date),
+                CONSTRAINT fk_incomes_user FOREIGN KEY (user_id)
+                    REFERENCES users (id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+        `).catch((err) => {
+            featureTablesPromise = null;
+            throw err;
+        });
+    }
+    return featureTablesPromise;
+};
+
 const initSchemaIfEmpty = async () => {
     try {
         const [tables] = await db.query('SHOW TABLES');
@@ -104,6 +131,7 @@ const initSchemaIfEmpty = async () => {
                 console.log('✅ Missing tables auto-initialized successfully in TiDB Cloud!');
             }
         } else {
+            await ensureFeatureTables();
             console.log(`📊 Connected to TiDB Cloud with all ${existingTableNames.length} tables verified.`);
         }
     } catch (err) {
@@ -112,5 +140,7 @@ const initSchemaIfEmpty = async () => {
 };
 
 initSchemaIfEmpty();
+
+db.ensureFeatureTables = ensureFeatureTables;
 
 module.exports = db;

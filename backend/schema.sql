@@ -154,6 +154,27 @@ CREATE TABLE `password_reset_tokens` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Temporary 1-hour password recovery tokens';
 
+-- ==============================================================================
+-- 8b. TABLE: incomes
+-- User income / cash inflow ledger (Salary, Freelance, Business, Investments, etc.)
+-- ==============================================================================
+DROP TABLE IF EXISTS `incomes`;
+CREATE TABLE `incomes` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL COMMENT 'User who received the income',
+    `source` VARCHAR(100) NOT NULL COMMENT 'Income source/type (Salary, Freelance, Business, Investment, Bonus, Other)',
+    `amount` DECIMAL(10,2) NOT NULL COMMENT 'Income amount in INR/currency',
+    `note` VARCHAR(255) DEFAULT NULL COMMENT 'Short memo or description',
+    `income_date` DATE NOT NULL COMMENT 'Date the income was received',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Record timestamp',
+    PRIMARY KEY (`id`),
+    KEY `idx_incomes_user_id` (`user_id`),
+    KEY `idx_incomes_date` (`income_date`),
+    CONSTRAINT `fk_incomes_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='User income and cash inflow ledger';
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 

@@ -5,6 +5,7 @@ import Categories from "../pages/Categories";
 import Budgets from "../pages/Budgets";
 import Dashboard from "../pages/Dashboard";
 import Expenses from "../pages/Expenses";
+import Incomes from "../pages/Incomes";
 import Login from "../pages/Login";
 import Signup from "../pages/Signup";
 import ForgotPassword from "../pages/ForgotPassword";
@@ -79,6 +80,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute>
               <Expenses />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/incomes"
+          element={
+            <ProtectedRoute>
+              <Incomes />
             </ProtectedRoute>
           }
         />

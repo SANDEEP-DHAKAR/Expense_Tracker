@@ -99,6 +99,27 @@ const validateBudgetBody = (req, res, next) => {
     return next();
 };
 
+const validateIncomeBody = (req, res, next) => {
+    const { source, amount, incomeDate, note } = req.body || {};
+    const errors = [];
+
+    if (!source || typeof source !== "string" || !source.trim() || source.trim().length > 100) {
+        errors.push("source is required and must be up to 100 characters");
+    }
+    if (amount === undefined || Number.isNaN(Number(amount)) || Number(amount) <= 0) {
+        errors.push("amount must be a positive number");
+    }
+    if (!incomeDate || typeof incomeDate !== "string" || !isoDateRegex.test(incomeDate)) {
+        errors.push("incomeDate must be in YYYY-MM-DD format");
+    }
+    if (note && (typeof note !== "string" || note.length > 255)) {
+        errors.push("note must be a string up to 255 characters");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 const validateNumericIdParam = (paramKey) => (req, res, next) => {
     const value = req.params?.[paramKey];
     if (!value || Number.isNaN(Number(value)) || Number(value) <= 0) {
@@ -113,6 +134,7 @@ module.exports = {
     validateRefreshOrLogout,
     validateGoogleAuth,
     validateExpenseBody,
+    validateIncomeBody,
     validateCategoryBody,
     validateBudgetBody,
     validateNumericIdParam,

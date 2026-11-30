@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
+  Banknote,
   ChartNoAxesCombined,
   FolderKanban,
   LogOut,
@@ -18,6 +19,11 @@ const navItems = [
     label: "Dashboard",
     path: "/dashboard",
     icon: ChartNoAxesCombined,
+  },
+  {
+    label: "Income",
+    path: "/incomes",
+    icon: Banknote,
   },
   {
     label: "Expenses",

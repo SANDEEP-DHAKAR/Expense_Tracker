@@ -16,6 +16,7 @@ import {
 
 import {
   Activity,
+  ArrowLeftRight,
   BarChart3,
   Layers,
   TrendingUp,
@@ -146,6 +147,59 @@ function ComparisonTooltip({ active, payload, label }) {
   );
 }
 
+function CashflowTooltip({ active, payload, label }) {
+  if (!active || !payload || !payload.length) return null;
+  const currentData = payload[0]?.payload;
+  const monthName = formatMonthDisplay(label || currentData?.month);
+  const income = Number(currentData?.income || 0);
+  const spent = Number(currentData?.total || 0);
+  const net = income - spent;
+  const isPositive = net >= 0;
+
+  return (
+    <div className="min-w-[210px] overflow-hidden rounded-2xl border border-cyan-200/80 bg-white/95 p-4 shadow-[0_16px_36px_rgba(6,182,212,0.15)] backdrop-blur-2xl dark:border-slate-800 dark:bg-slate-900/95">
+      <div className="border-b border-slate-100 pb-2 dark:border-slate-800">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {monthName} Cashflow
+        </p>
+      </div>
+
+      <div className="mt-3 space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
+            <span className="h-2.5 w-2.5 rounded-full bg-cyan-500 ring-2 ring-cyan-200 dark:ring-cyan-900/50" />
+            Income:
+          </span>
+          <span className="font-bold text-slate-900 dark:text-white">
+            {formatCurrency(income)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-900/50" />
+            Expenses:
+          </span>
+          <span className="font-bold text-slate-900 dark:text-white">
+            {formatCurrency(spent)}
+          </span>
+        </div>
+
+        <div className="mt-2.5 border-t border-dashed border-slate-200 pt-2 dark:border-slate-800">
+          <div className="flex items-center justify-between text-xs font-black">
+            <span className={isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+              Net Cashflow:
+            </span>
+            <span className={isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+              {isPositive ? `+${formatCurrency(net)}` : `-${formatCurrency(Math.abs(net))}`}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmptyChart({ icon, title, description }) {
   const IconComponent = icon;
   return (
@@ -179,8 +233,10 @@ export default function ChartsSection() {
       ...item,
       displayMonth: formatMonthDisplay(item.month),
       total: Number(item.total || 0),
+      income: Number(item.income || 0),
       budget: Number(item.budget || 0),
       savings: Number(item.savings || 0),
+      net_cashflow: Number(item.net_cashflow ?? Number(item.income || 0) - Number(item.total || 0)),
     }));
   }, [summary?.monthly_graph]);
 
@@ -246,14 +302,16 @@ export default function ChartsSection() {
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
               {monthlyChartType === "comparison"
                 ? "Compare monthly budget targets against actual spendings"
-                : monthlyStats.peakMonth
-                  ? `Peak: ${monthlyStats.peakMonth} (${formatCurrency(monthlyStats.peakVal)}) • Avg: ${formatCurrency(monthlyStats.avg)}/mo`
-                  : "Visual timeline of your expenses"}
+                : monthlyChartType === "cashflow"
+                  ? "Compare monthly income inflows against total expenses"
+                  : monthlyStats.peakMonth
+                    ? `Peak: ${monthlyStats.peakMonth} (${formatCurrency(monthlyStats.peakVal)}) • Avg: ${formatCurrency(monthlyStats.avg)}/mo`
+                    : "Visual timeline of your expenses"}
             </p>
           </div>
 
           {/* VIEW TOGGLE */}
-          <div className="flex items-center gap-1 rounded-2xl border border-emerald-200/60 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-emerald-200/60 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
             <button
               type="button"
               onClick={() => setMonthlyChartType("area")}
@@ -292,6 +350,19 @@ export default function ChartsSection() {
               <Layers size={13} />
               Vs Budget
             </button>
+
+            <button
+              type="button"
+              onClick={() => setMonthlyChartType("cashflow")}
+              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all ${
+                monthlyChartType === "cashflow"
+                  ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              <ArrowLeftRight size={13} />
+              Cashflow
+            </button>
           </div>
         </div>
 
@@ -305,6 +376,20 @@ export default function ChartsSection() {
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
               <span>Actual Spent</span>
+            </div>
+          </div>
+        )}
+
+        {/* CASHFLOW LEGEND */}
+        {monthlyChartType === "cashflow" && (
+          <div className="relative z-10 mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <span className="h-2.5 w-2.5 rounded-full bg-cyan-500" />
+              <span>Income</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+              <span>Expenses</span>
             </div>
           </div>
         )}
@@ -409,6 +494,60 @@ export default function ChartsSection() {
                     fill="url(#modernMonthlyBar)"
                     radius={[10, 10, 0, 0]}
                     maxBarSize={48}
+                  />
+                </BarChart>
+              ) : monthlyChartType === "cashflow" ? (
+                <BarChart
+                  data={monthlyData}
+                  margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                  barGap={6}
+                >
+                  <defs>
+                    <linearGradient id="modernIncomeBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#22d3ee" />
+                      <stop offset="100%" stopColor="#0284c7" />
+                    </linearGradient>
+                    <linearGradient id="modernCashflowExpenseBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#fb7185" />
+                      <stop offset="100%" stopColor="#e11d48" />
+                    </linearGradient>
+                  </defs>
+
+                  <CartesianGrid
+                    stroke="rgba(148, 163, 184, 0.15)"
+                    strokeDasharray="4 4"
+                    vertical={false}
+                  />
+
+                  <XAxis
+                    dataKey="displayMonth"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#64748b", fontSize: 12, fontWeight: 600 }}
+                  />
+
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#64748b", fontSize: 12, fontWeight: 600 }}
+                    tickFormatter={(val) => formatCurrency(val, true)}
+                  />
+
+                  <Tooltip content={<CashflowTooltip />} />
+
+                  <Bar
+                    name="Income"
+                    dataKey="income"
+                    fill="url(#modernIncomeBar)"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={28}
+                  />
+                  <Bar
+                    name="Expenses"
+                    dataKey="total"
+                    fill="url(#modernCashflowExpenseBar)"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={28}
                   />
                 </BarChart>
               ) : (

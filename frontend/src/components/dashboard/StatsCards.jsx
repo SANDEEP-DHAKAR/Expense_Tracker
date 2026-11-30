@@ -1,7 +1,7 @@
 import {
   AlertTriangle,
+  Banknote,
   CalendarDays,
-  Coins,
   Gauge,
   PiggyBank,
   ShieldCheck,
@@ -17,6 +17,19 @@ export default function StatsCards() {
 
   const totalSpend = Number(summary?.summary?.total_expense || 0);
   const monthlySpend = Number(summary?.summary?.monthly_expense || 0);
+  const totalIncome = Number(summary?.summary?.total_income || 0);
+  const monthlyIncome = Number(summary?.summary?.monthly_income || 0);
+  const netBalance = Number(
+    summary?.summary?.net_balance ?? totalIncome - totalSpend
+  );
+  const monthlyNetCashflow = Number(
+    summary?.summary?.monthly_net_cashflow ?? monthlyIncome - monthlySpend
+  );
+  const savingsRate =
+    monthlyIncome > 0
+      ? Math.round(((monthlyIncome - monthlySpend) / monthlyIncome) * 100)
+      : null;
+
   const budgetLimit = Number(
     summary?.budget?.budget || summary?.budget?.monthly_limit || 0
   );
@@ -28,17 +41,58 @@ export default function StatsCards() {
 
   const isOverbudget = budgetLimit > 0 && monthlySpend > budgetLimit;
   const isNearLimit = budgetLimit > 0 && budgetUsed >= 80 && !isOverbudget;
+  const hasIncome = totalIncome > 0 || monthlyIncome > 0;
 
   const cards = [
-    // 1. THIS MONTH SPENT
+    // 1. THIS MONTH INCOME
+    {
+      id: "monthly-income",
+      eyebrow: "This Month Income",
+      value: formatCurrency(monthlyIncome),
+      subtitle: `All-time income: ${formatCurrency(totalIncome)}`,
+      icon: Banknote,
+      gradient: "from-cyan-500 to-blue-600",
+      glowBg: "bg-cyan-500/15",
+      border:
+        "border-cyan-100/80 hover:border-cyan-300/80 dark:border-cyan-900/30 dark:hover:border-cyan-800/60",
+      shadow: "shadow-[0_12px_36px_rgba(6,182,212,0.08)]",
+      badge:
+        savingsRate !== null ? (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              savingsRate >= 0
+                ? "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"
+                : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+            }`}
+          >
+            {savingsRate >= 0 ? (
+              <>
+                <TrendingUp size={11} />
+                {savingsRate}% Saved
+              </>
+            ) : (
+              <>
+                <TrendingDown size={11} />
+                Deficit
+              </>
+            )}
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full bg-cyan-100/80 px-2.5 py-0.5 text-[11px] font-bold text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300">
+            Inflow
+          </span>
+        ),
+    },
+
+    // 2. THIS MONTH SPENT
     {
       id: "this-month",
       eyebrow: "This Month Spent",
       value: formatCurrency(monthlySpend),
       subtitle:
         budgetLimit > 0
-          ? `Budget Target: ${formatCurrency(budgetLimit)}`
-          : "Current billing period",
+          ? `Budget: ${formatCurrency(budgetLimit)} • Lifetime: ${formatCurrency(totalSpend)}`
+          : `All-time spend: ${formatCurrency(totalSpend)}`,
       icon: CalendarDays,
       gradient: "from-emerald-500 to-green-600",
       glowBg: "bg-emerald-500/15",
@@ -75,57 +129,80 @@ export default function StatsCards() {
         ),
     },
 
-    // 2. MONTHLY BACHAT (SAVINGS)
+    // 3. NET BALANCE / MONTHLY BACHAT
     {
-      id: "monthly-savings",
-      eyebrow: "Monthly Bachat (Savings)",
-      value:
-        budgetLimit > 0
+      id: "net-cashflow",
+      eyebrow: hasIncome ? "Net Balance (Cashflow)" : "Monthly Bachat (Savings)",
+      value: hasIncome
+        ? netBalance >= 0
+          ? `+${formatCurrency(netBalance)}`
+          : `-${formatCurrency(Math.abs(netBalance))}`
+        : budgetLimit > 0
           ? remaining >= 0
             ? `+${formatCurrency(remaining)}`
             : `-${formatCurrency(Math.abs(remaining))}`
           : "Plan Budget",
-      subtitle:
-        budgetLimit > 0
+      subtitle: hasIncome
+        ? `This month: ${monthlyNetCashflow >= 0 ? "+" : "-"}${formatCurrency(Math.abs(monthlyNetCashflow))}`
+        : budgetLimit > 0
           ? remaining >= 0
             ? "Saved from monthly limit"
             : "Spent over target limit"
-          : "Set a budget to track savings",
+          : "Set a budget or record income",
       icon: PiggyBank,
-      gradient: "from-cyan-500 to-blue-600",
-      glowBg: "bg-cyan-500/15",
+      gradient: "from-amber-500 to-orange-600",
+      glowBg: "bg-amber-500/15",
       border:
-        "border-cyan-100/80 hover:border-cyan-300/80 dark:border-cyan-900/30 dark:hover:border-cyan-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(6,182,212,0.08)]",
-      badge:
-        budgetLimit > 0 ? (
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
-              remaining >= 0
-                ? "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"
-                : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
-            }`}
-          >
-            {remaining >= 0 ? (
-              <>
-                <TrendingUp size={11} />
-                {100 - Math.min(budgetUsed, 100)}% Left
-              </>
-            ) : (
-              <>
-                <TrendingDown size={11} />
-                Overbudget
-              </>
-            )}
-          </span>
-        ) : (
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            Unset
-          </span>
-        ),
+        "border-amber-100/80 hover:border-amber-300/80 dark:border-amber-900/30 dark:hover:border-amber-800/60",
+      shadow: "shadow-[0_12px_36px_rgba(245,158,11,0.08)]",
+      badge: hasIncome ? (
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+            netBalance >= 0
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+              : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+          }`}
+        >
+          {netBalance >= 0 ? (
+            <>
+              <TrendingUp size={11} />
+              Surplus
+            </>
+          ) : (
+            <>
+              <TrendingDown size={11} />
+              Negative
+            </>
+          )}
+        </span>
+      ) : budgetLimit > 0 ? (
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+            remaining >= 0
+              ? "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"
+              : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+          }`}
+        >
+          {remaining >= 0 ? (
+            <>
+              <TrendingUp size={11} />
+              {100 - Math.min(budgetUsed, 100)}% Left
+            </>
+          ) : (
+            <>
+              <TrendingDown size={11} />
+              Overbudget
+            </>
+          )}
+        </span>
+      ) : (
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          Unset
+        </span>
+      ),
     },
 
-    // 3. BUDGET UTILIZATION
+    // 4. BUDGET UTILIZATION
     {
       id: "budget-health",
       eyebrow: "Budget Utilization",
@@ -175,25 +252,6 @@ export default function StatsCards() {
             Inactive
           </span>
         ),
-    },
-
-    // 4. ALL-TIME SPEND
-    {
-      id: "all-time",
-      eyebrow: "All-Time Spend",
-      value: formatCurrency(totalSpend),
-      subtitle: "Cumulative recorded expenses",
-      icon: Coins,
-      gradient: "from-amber-500 to-orange-600",
-      glowBg: "bg-amber-500/15",
-      border:
-        "border-amber-100/80 hover:border-amber-300/80 dark:border-amber-900/30 dark:hover:border-amber-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(245,158,11,0.08)]",
-      badge: (
-        <span className="inline-flex items-center rounded-full bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-          Lifetime
-        </span>
-      ),
     },
   ];
 

@@ -33,7 +33,11 @@ const getDashboard = async (req, res) => {
             // 📊 SUMMARY
             summary: {
                 total_expense: Number(summary?.total_expense ?? 0),
-                monthly_expense: Number(summary?.monthly_expense ?? 0)
+                monthly_expense: Number(summary?.monthly_expense ?? 0),
+                total_income: Number(summary?.total_income ?? 0),
+                monthly_income: Number(summary?.monthly_income ?? 0),
+                net_balance: Number(summary?.net_balance ?? 0),
+                monthly_net_cashflow: Number(summary?.monthly_net_cashflow ?? 0)
             },
 
             // 📂 CATEGORY BREAKDOWN
@@ -51,12 +55,14 @@ const getDashboard = async (req, res) => {
                 category: item.category_name
             })),
 
-            // 📈 MONTHLY GRAPH (WITH BUDGET & SAVINGS)
+            // 📈 MONTHLY GRAPH (EXPENSE, INCOME, BUDGET & CASHFLOW)
             monthly_graph: monthlyGraph.map(item => ({
                 month: item.month,
                 total: Number(item.total ?? 0),
+                income: Number(item.income ?? 0),
                 budget: Number(item.budget ?? 0),
-                savings: Number(item.savings ?? 0)
+                savings: Number(item.savings ?? 0),
+                net_cashflow: Number(item.net_cashflow ?? 0)
             })),
 
             // 💰 BUDGET + ALERT 🚨
@@ -83,8 +89,10 @@ const getMonthlyGraph = async (req, res) => {
             data: data.map(item => ({
                 month: item.month,
                 total: Number(item.total ?? 0),
+                income: Number(item.income ?? 0),
                 budget: Number(item.budget ?? 0),
-                savings: Number(item.savings ?? 0)
+                savings: Number(item.savings ?? 0),
+                net_cashflow: Number(item.net_cashflow ?? 0)
             }))
         });
 

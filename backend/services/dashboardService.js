@@ -9,7 +9,10 @@ const getDashboardSummary = async (userId) => {
             COALESCE(SUM(CASE 
                 WHEN MONTH(expense_date) = MONTH(CURRENT_DATE())
                 AND YEAR(expense_date) = YEAR(CURRENT_DATE())
-                THEN amount ELSE 0 END), 0) AS monthly_expense
+                THEN amount ELSE 0 END), 0) AS monthly_expense,
+            COALESCE(SUM(CASE 
+                WHEN expense_date = CURRENT_DATE()
+                THEN amount ELSE 0 END), 0) AS today_expense
         FROM expenses
         WHERE user_id = ?
     `;
@@ -32,12 +35,14 @@ const getDashboardSummary = async (userId) => {
 
     const totalExpense = Number(expRows[0]?.total_expense ?? 0);
     const monthlyExpense = Number(expRows[0]?.monthly_expense ?? 0);
+    const todayExpense = Number(expRows[0]?.today_expense ?? 0);
     const totalIncome = Number(incRows[0]?.total_income ?? 0);
     const monthlyIncome = Number(incRows[0]?.monthly_income ?? 0);
 
     return {
         total_expense: totalExpense,
         monthly_expense: monthlyExpense,
+        today_expense: todayExpense,
         total_income: totalIncome,
         monthly_income: monthlyIncome,
         net_balance: totalIncome - totalExpense,

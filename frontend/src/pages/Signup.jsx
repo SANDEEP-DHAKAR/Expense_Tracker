@@ -95,11 +95,11 @@ export default function Signup() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#05080d] px-4 py-10 sm:px-6 lg:px-8 text-slate-100">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080c14] px-4 py-10 sm:px-6 lg:px-8 text-slate-100">
       {/* AMBIENT CANVAS GLOWS */}
-      <div className="pointer-events-none absolute -left-40 -top-40 h-[580px] w-[580px] rounded-full bg-emerald-500/10 blur-[130px]" />
-      <div className="pointer-events-none absolute -right-40 -bottom-40 h-[580px] w-[580px] rounded-full bg-cyan-500/10 blur-[130px]" />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[400px] w-[700px] rounded-full bg-emerald-500/[0.04] blur-[160px]" />
+      <div className="pointer-events-none absolute -left-40 -top-40 h-[580px] w-[580px] rounded-full bg-indigo-500/12 blur-[130px]" />
+      <div className="pointer-events-none absolute -right-40 -bottom-40 h-[580px] w-[580px] rounded-full bg-sky-500/10 blur-[130px]" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[400px] w-[700px] rounded-full bg-indigo-500/[0.04] blur-[160px]" />
 
       {/* SUBTLE MESH GRID OVERLAY */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black_50%,transparent_90%)]" />
@@ -112,13 +112,13 @@ export default function Signup() {
           <div className="hidden lg:col-span-6 lg:block xl:col-span-7 space-y-8 pr-4">
 
             {/* BRAND BADGE */}
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-4 py-1.5 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-indigo-500/25 bg-indigo-500/[0.09] px-4 py-1.5 backdrop-blur-md">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-400" />
               </span>
-              <span className="text-xs font-semibold tracking-wider uppercase text-emerald-300">
-                Next-Gen Financial Freedom
+              <span className="text-xs font-semibold tracking-wider uppercase text-indigo-300">
+                Smart Finance OS
               </span>
             </div>
 
@@ -126,7 +126,7 @@ export default function Signup() {
             <div className="space-y-4">
               <h1 className="text-4xl font-extrabold tracking-tight xl:text-5xl leading-[1.15]">
                 <span className="text-gradient-silver">Join thousands taking</span>{" "}
-                <span className="text-gradient-emerald">command of their wealth.</span>
+                <span className="text-gradient-indigo">command of their wealth.</span>
               </h1>
               <p className="max-w-xl text-base text-slate-400 leading-relaxed font-normal">
                 Set up in 30 seconds. Get intelligent category organization, budget guard alerts, and actionable financial summaries instantly.
@@ -136,9 +136,9 @@ export default function Signup() {
             {/* FLOATING FEATURE HIGHLIGHTS */}
             <div className="space-y-4 pt-2 max-w-lg">
               {/* HIGHLIGHT 1: Instant Categories */}
-              <div className="card-showcase animate-float-slow rounded-2xl p-5 transition-all duration-300 hover:border-emerald-500/30">
+              <div className="card-showcase animate-float-slow rounded-2xl p-5 transition-all duration-300 hover:border-indigo-500/35">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 text-emerald-400">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-sky-500/10 border border-indigo-500/30 text-indigo-300">
                     <Layers size={20} />
                   </div>
                   <div>
@@ -153,9 +153,9 @@ export default function Signup() {
               </div>
 
               {/* HIGHLIGHT 2: Predictive Budgeting */}
-              <div className="card-showcase animate-float-delayed rounded-2xl p-5 transition-all duration-300 hover:border-cyan-500/30">
+              <div className="card-showcase animate-float-delayed rounded-2xl p-5 transition-all duration-300 hover:border-sky-500/30">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400">
                     <Zap size={20} />
                   </div>
                   <div>
@@ -171,7 +171,7 @@ export default function Signup() {
 
               {/* TRUST PILL */}
               <div className="flex items-center gap-3 text-xs text-slate-400 px-1 pt-1">
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-300">
                   <Check size={12} />
                 </div>
                 <span>Free forever • No credit card required • Instant access</span>
@@ -182,21 +182,21 @@ export default function Signup() {
 
           {/* ================= RIGHT FORM PANEL ================= */}
           <div className="lg:col-span-6 xl:col-span-5 w-full">
-            <section className="card-glass-luxury relative overflow-hidden rounded-[32px] p-8 sm:p-10">
+            <section className="card-glass-luxury relative overflow-hidden rounded-[28px] p-8 sm:p-10">
 
               {/* TOP BRAND ACCENT BAR */}
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/60 to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-500/70 to-transparent" />
 
               {/* MOBILE LOGO & BADGE (VISIBLE ON MOBILE) */}
               <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-                <div className="relative mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03] shadow-lg shadow-emerald-500/10">
+                <div className="relative mb-3 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.1] bg-slate-900 shadow-lg shadow-indigo-500/15">
                   <img
                     src="/Expense-frontend-logo.png"
                     alt="Logo"
-                    className="h-12 w-12 object-contain drop-shadow-[0_4px_12px_rgba(34,197,94,0.4)]"
+                    className="h-full w-full object-cover"
                   />
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-0.5 text-[11px] font-semibold text-indigo-300">
                   <Sparkles size={11} />
                   Get Started Free
                 </span>
@@ -332,7 +332,7 @@ export default function Signup() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-emerald-glow relative flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold tracking-tight text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="btn-indigo-glow relative flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold tracking-tight text-white disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <span>{loading ? "Creating Account..." : "Create Free Account"}</span>
                     {!loading && <ArrowRight size={16} />}
@@ -347,7 +347,7 @@ export default function Signup() {
                   <button
                     type="button"
                     onClick={() => navigate("/login")}
-                    className="font-bold text-emerald-400 transition hover:text-emerald-300 hover:underline"
+                    className="font-bold text-indigo-400 transition hover:text-indigo-300 hover:underline"
                   >
                     Sign in
                   </button>

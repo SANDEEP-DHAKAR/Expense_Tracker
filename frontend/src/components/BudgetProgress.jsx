@@ -23,7 +23,7 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
       ? "bg-rose-500"
       : percent >= 80
         ? "bg-amber-500"
-        : "bg-gradient-to-r from-emerald-500 to-green-600";
+        : "bg-indigo-600";
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
@@ -50,13 +50,13 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm shadow-slate-200/40 backdrop-blur dark:border-slate-800/80 dark:bg-slate-900/90 dark:shadow-none sm:p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <div className="sf-subcard p-4">
+      <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
             Budget Usage
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          </p>
+          <p className="tabular-nums mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {formatCurrency(spent)} spent of {formatCurrency(budget)}
           </p>
         </div>
@@ -65,47 +65,36 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
           <button
             type="button"
             onClick={() => setIsEditing(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/80 px-2.5 text-xs font-bold text-slate-700 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            <Pencil size={12} />
+            <Pencil size={11} />
             Edit
           </button>
         ) : (
-          <div className="flex items-center gap-1.5">
-            {/* MODERN SAVE BUTTON WITH SLEEK CHECK ICON */}
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handleSave}
               disabled={loading}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 px-3 text-xs font-bold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:scale-105 hover:shadow-emerald-500/40 active:scale-95 disabled:opacity-60"
-              title="Save budget"
-              aria-label="Save budget"
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-bold text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600"
             >
-              {loading ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Check size={14} className="stroke-[2.5]" />
-              )}
-              <span>{loading ? "Saving..." : "Save"}</span>
+              {loading ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+              <span>Save</span>
             </button>
-
-            {/* CANCEL BUTTON */}
             <button
               type="button"
               onClick={() => setIsEditing(false)}
               disabled={loading}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 shadow-sm transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 disabled:opacity-60"
-              title="Cancel edit"
-              aria-label="Cancel budget edit"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
             >
-              <X size={14} />
+              <X size={12} />
             </button>
           </div>
         )}
       </div>
 
       {isEditing ? (
-        <form onSubmit={handleSave} className="mb-4 flex items-center gap-2">
+        <form onSubmit={handleSave} className="mb-3 flex items-center gap-2">
           <div className="relative flex-1">
             <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-bold text-slate-400">
               ₹
@@ -116,41 +105,28 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
               autoFocus
               value={newBudget}
               onChange={(event) => setNewBudget(event.target.value)}
-              className="h-9 w-full rounded-xl border border-emerald-300 bg-white pl-7 pr-3 text-xs font-bold text-slate-950 outline-none shadow-sm transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-700/60 dark:bg-slate-950 dark:text-white"
+              className="tabular-nums h-9 w-full rounded-xl border border-indigo-400 bg-white pl-7 pr-3 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-indigo-600 dark:bg-slate-950 dark:text-white"
               placeholder="Enter monthly budget"
             />
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 px-3.5 text-xs font-bold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Check size={14} className="stroke-[2.5]" />
-            )}
-            <span>Save</span>
-          </button>
         </form>
       ) : null}
 
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <span className="text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">
+      <div className="mb-2.5 flex items-end justify-between gap-3">
+        <span className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
           {Math.round(percent)}%
         </span>
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-          remaining {formatCurrency(Math.max(Number(budget) - Number(spent), 0))}
+        <span className="tabular-nums text-xs font-medium text-slate-500 dark:text-slate-400">
+          {formatCurrency(Math.max(Number(budget) - Number(spent), 0))} remaining
         </span>
       </div>
 
-      <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+      <div className="h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
         <div
-          className={`h-full rounded-full transition-all duration-700 ${statusTone}`}
+          className={`h-full rounded-full transition-all duration-500 ${statusTone}`}
           style={{ width: `${percent}%` }}
         />
       </div>
-    </section>
+    </div>
   );
 }

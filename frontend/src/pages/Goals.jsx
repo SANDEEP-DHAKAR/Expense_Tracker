@@ -370,13 +370,7 @@ export default function Goals() {
 
   return (
     <AppShell>
-      {/* BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-amber-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Target & Milestone Planning"
           title="Savings Goals"
@@ -385,11 +379,11 @@ export default function Goals() {
 
         {/* KPI SUMMARY CARDS */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-[26px] border border-emerald-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Total Saved in Goals
             </p>
-            <h3 className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400 sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 sm:text-[26px]">
               {formatCurrency(summary.total_saved)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -397,38 +391,38 @@ export default function Goals() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-cyan-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(6,182,212,0.08)] backdrop-blur-2xl dark:border-cyan-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Combined Target
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.total_target)}
             </h3>
-            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="tabular-nums mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
               Remaining: {formatCurrency(summary.total_remaining)}
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-violet-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(139,92,246,0.08)] backdrop-blur-2xl dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Overall Progress
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {summary.overall_progress}%
             </h3>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-600"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
                 style={{ width: `${Math.min(summary.overall_progress, 100)}%` }}
               />
             </div>
           </div>
 
-          <div className="rounded-[26px] border border-amber-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(245,158,11,0.08)] backdrop-blur-2xl dark:border-amber-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Monthly Saving Pace
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.total_monthly_required)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -438,11 +432,11 @@ export default function Goals() {
         </div>
 
         {/* MAIN GRID */}
-        <div className="grid items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
           {/* CREATE / EDIT GOAL FORM */}
           <form
             onSubmit={handleSubmit}
-            className="relative overflow-hidden rounded-[30px] border border-emerald-200/40 bg-white/85 p-6 shadow-2xl shadow-emerald-500/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85"
+            className="sf-card p-5 sm:p-6"
           >
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>

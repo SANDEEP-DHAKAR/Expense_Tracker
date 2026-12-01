@@ -50,6 +50,9 @@ export default function DashboardProvider({ children }) {
 
   useEffect(() => {
     fetchAll();
+    const onGlobalUpdate = () => fetchAll();
+    window.addEventListener("sf:data-updated", onGlobalUpdate);
+    return () => window.removeEventListener("sf:data-updated", onGlobalUpdate);
   }, [fetchAll]);
 
   return (

@@ -23,7 +23,7 @@ function RootRedirect() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#05080d] text-sm text-emerald-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#080c14] text-sm font-medium text-indigo-400">
         Loading...
       </div>
     );
@@ -37,7 +37,7 @@ function PublicOnlyRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#05080d] text-sm text-emerald-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#080c14] text-sm font-medium text-indigo-400">
         Loading...
       </div>
     );

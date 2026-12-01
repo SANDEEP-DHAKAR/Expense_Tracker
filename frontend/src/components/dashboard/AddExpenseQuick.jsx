@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Camera, Loader2, Plus, Sparkles, Wallet, Wand2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Camera, Loader2, Plus, RotateCw, Sparkles, Wallet, Wand2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { useDashboard } from "../../context/DashboardContextValue";
@@ -9,24 +9,32 @@ import {
   parseUpiOrBillText,
   scanReceiptImageWithOcr,
 } from "../../utils/receiptHelper";
+import {
+  getFrequentExpenses,
+  guessCategoryFromNote,
+} from "../../utils/smartExpenseHelper";
+import { formatCurrency } from "../../utils/format";
+import { controlClass } from "../ui/Primitives";
 
 const QUICK_SUGGESTIONS = [
   { label: "Food 🍔", note: "Food & Dining", keyword: "food" },
   { label: "Fuel ⛽", note: "Fuel / Petrol", keyword: "fuel" },
   { label: "Grocery 🛒", note: "Groceries", keyword: "grocer" },
-  { label: "Shopping 🛍️", note: "Shopping", keyword: "shop" },
   { label: "Bills 💡", note: "Utility Bills", keyword: "bill" },
 ];
 
+const AMOUNT_PRESETS = [50, 100, 200, 500];
+
 export default function AddExpenseQuick() {
-  const { refresh, categories = [], summary } = useDashboard();
+  const { refresh, categories = [], expenses = [], summary } = useDashboard();
   const accounts = summary?.accounts?.items || [];
   const defaultAccountId =
     accounts.find((a) => a.is_default)?.id || accounts[0]?.id || "";
 
-  const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
+  const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [manualCategory, setManualCategory] = useState(false);
   const [accountId, setAccountId] = useState(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(false);
@@ -41,6 +49,26 @@ export default function AddExpenseQuick() {
   const effectiveAccountId =
     accountId !== null ? accountId : defaultAccountId ? String(defaultAccountId) : "";
 
+  const frequentItems = useMemo(
+    () => getFrequentExpenses(expenses, 4),
+    [expenses]
+  );
+
+  const handleNoteChange = (nextNote) => {
+    setTitle(nextNote);
+    if (!manualCategory && categories.length > 0) {
+      const guessed = guessCategoryFromNote(nextNote, categories);
+      if (guessed) {
+        setCategoryId(String(guessed.id));
+      }
+    }
+  };
+
+  const handleAddPresetAmount = (delta) => {
+    const current = Number(amount || 0);
+    setAmount(String(Math.max(0, current) + delta));
+  };
+
   const applyParsedData = (parsed, source) => {
     if (!parsed || parsed.matchedFields === 0) {
       toast.error(`Could not detect details from ${source}`);
@@ -49,8 +77,11 @@ export default function AddExpenseQuick() {
     if (parsed.note) setTitle(parsed.note);
     if (parsed.amount) setAmount(parsed.amount);
     if (parsed.expenseDate) setDate(parsed.expenseDate);
-    if (parsed.categoryId) setCategoryId(parsed.categoryId);
-    if (parsed.accountId) setAccountId(parsed.accountId);
+    if (parsed.categoryId) {
+      setCategoryId(String(parsed.categoryId));
+      setManualCategory(true);
+    }
+    if (parsed.accountId) setAccountId(String(parsed.accountId));
     toast.success(`Auto-filled ${parsed.matchedFields} field(s) from ${source}`);
     return true;
   };
@@ -105,18 +136,26 @@ export default function AddExpenseQuick() {
         cat.name.toLowerCase().includes(suggestion.keyword)
       );
       if (match) {
-        setCategoryId(match.id);
+        setCategoryId(String(match.id));
+        setManualCategory(false);
       }
+    }
+  };
+
+  const handleFrequentClick = (item) => {
+    setAmount(String(item.amount));
+    setTitle(item.note);
+    if (item.categoryId) {
+      setCategoryId(item.categoryId);
+      setManualCategory(true);
+    }
+    if (item.accountId) {
+      setAccountId(item.accountId);
     }
   };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
-
-    if (!title.trim()) {
-      toast.error("Please enter expense note / title");
-      return;
-    }
 
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
@@ -124,26 +163,28 @@ export default function AddExpenseQuick() {
       return;
     }
 
-    if (!categoryId) {
-      toast.error("Please select a category");
-      return;
-    }
+    const selectedCategory = categories.find(
+      (c) => String(c.id) === String(categoryId)
+    );
+    const resolvedNote =
+      title.trim() || selectedCategory?.name || "Quick Expense";
 
     try {
       setLoading(true);
       await addExpense({
         amount: numAmount,
         expenseDate: date,
-        categoryId: Number(categoryId),
+        ...(categoryId ? { categoryId: Number(categoryId) } : {}),
         ...(effectiveAccountId ? { accountId: Number(effectiveAccountId) } : {}),
         ...(attachedReceipt ? { receipt: attachedReceipt } : {}),
-        note: title.trim(),
+        note: resolvedNote,
       });
 
-      toast.success("Expense added successfully! 🚀");
+      toast.success(`Saved ${formatCurrency(numAmount)}!`);
       setTitle("");
       setAmount("");
       setCategoryId("");
+      setManualCategory(false);
       setAttachedReceipt(null);
       setDate(new Date().toISOString().slice(0, 10));
       await refresh?.();
@@ -158,66 +199,39 @@ export default function AddExpenseQuick() {
   return (
     <section
       id="quick-add-expense"
-      className="group relative overflow-hidden rounded-[32px] border-2 border-emerald-500/25 bg-gradient-to-b from-white via-emerald-50/15 to-white p-5 shadow-[0_20px_50px_rgba(16,185,129,0.08)] backdrop-blur-2xl transition-all duration-300 hover:shadow-[0_25px_60px_rgba(16,185,129,0.14)] dark:border-emerald-500/30 dark:from-slate-900/95 dark:via-slate-900/90 dark:to-emerald-950/20 sm:p-6"
+      className="sf-card flex h-full flex-col justify-between p-5 sm:p-6"
     >
-      {/* BACKGROUND ACCENT GLOW */}
-      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-emerald-400/15 blur-3xl" />
+      <div>
+        {/* HEADER */}
+        <div className="mb-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-indigo-600">
+              <Wallet size={18} />
+            </div>
 
-      {/* HEADER */}
-      <div className="relative z-10 mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/30">
-            <Wallet size={18} />
-          </div>
-
-          <div>
-            <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              Quick Add Expense
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Record a transaction instantly
-            </p>
-          </div>
-        </div>
-
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <Sparkles size={10} />
-          Instant Entry
-        </span>
-      </div>
-
-        {/* QUICK SUGGESTION PILLS & SMART OCR/SMS ACTIONS */}
-        <input
-          ref={ocrInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleQuickOcrFile}
-          className="hidden"
-        />
-        <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Quick:
-            </span>
-            {QUICK_SUGGESTIONS.map((sug) => (
-              <button
-                key={sug.label}
-                type="button"
-                onClick={() => handleSuggestionClick(sug)}
-                className="rounded-lg border border-emerald-100/90 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
-              >
-                {sug.label}
-              </button>
-            ))}
+            <div>
+              <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                Quick Add Expense
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                3-second amount-first entry
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
+            <input
+              ref={ocrInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleQuickOcrFile}
+              className="hidden"
+            />
             <button
               type="button"
               disabled={scanningOcr}
               onClick={() => ocrInputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-300"
               title="Scan bill or UPI screenshot using OCR"
             >
               {scanningOcr ? (
@@ -228,35 +242,74 @@ export default function AddExpenseQuick() {
               ) : (
                 <>
                   <Camera size={11} />
-                  Scan Bill
+                  Scan
                 </>
               )}
             </button>
             <button
               type="button"
               onClick={() => setShowSmsBox((p) => !p)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               <Wand2 size={11} />
-              {showSmsBox ? "Hide" : "SMS"}
+              SMS
             </button>
           </div>
         </div>
 
+        {/* FREQUENT REPEAT CHIPS OR QUICK SUGGESTIONS */}
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {frequentItems.length > 0 ? (
+            <>
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <RotateCw size={10} />
+                Repeat:
+              </span>
+              {frequentItems.map((item) => (
+                <button
+                  key={`${item.note}-${item.amount}`}
+                  type="button"
+                  onClick={() => handleFrequentClick(item)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
+                >
+                  {item.note} • {formatCurrency(item.amount)}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <Sparkles size={10} />
+                Quick:
+              </span>
+              {QUICK_SUGGESTIONS.map((sug) => (
+                <button
+                  key={sug.label}
+                  type="button"
+                  onClick={() => handleSuggestionClick(sug)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                >
+                  {sug.label}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+
         {showSmsBox && (
-          <div className="relative z-10 mb-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5 dark:border-emerald-900/40 dark:bg-emerald-950/25">
+          <div className="mb-3 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-2.5 dark:border-indigo-900/40 dark:bg-indigo-950/20">
             <textarea
               rows={2}
               value={smsText}
               onChange={(e) => setSmsText(e.target.value)}
               placeholder="Paste bank/UPI SMS here to auto-fill..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
-            <div className="mt-1.5 flex justify-end gap-1.5">
+            <div className="mt-1.5 flex justify-end">
               <button
                 type="button"
                 onClick={handleQuickParseSms}
-                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                className="rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800 dark:bg-indigo-600"
               >
                 Auto-Fill
               </button>
@@ -265,8 +318,8 @@ export default function AddExpenseQuick() {
         )}
 
         {attachedReceipt && (
-          <div className="relative z-10 mb-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <span className="truncate">Receipt attached: {attachedReceipt.fileName}</span>
+          <div className="mb-3 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-800 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-300">
+            <span className="truncate">Receipt: {attachedReceipt.fileName}</span>
             <button
               type="button"
               onClick={() => setAttachedReceipt(null)}
@@ -276,75 +329,93 @@ export default function AddExpenseQuick() {
             </button>
           </div>
         )}
+      </div>
 
-      {/* FORM CONTROLS */}
-      <form onSubmit={handleSubmit} className="relative z-10 space-y-3">
-        {/* 1. EXPENSE NOTE */}
+      {/* AMOUNT-FIRST FORM CONTROLS */}
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {/* 1. AMOUNT + QUICK PRESET PILLS */}
         <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-            Expense Note / Title
-          </label>
-          <input
-            id="quick-add-note"
-            type="text"
-            placeholder="e.g. Chai, Groceries, Petrol, Shopping..."
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="h-10 w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
-          />
-        </div>
-
-        {/* 2. AMOUNT & DATE (2 COLS) */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* AMOUNT */}
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-              Amount (₹)
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Amount (₹) *
             </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-black text-emerald-600 dark:text-emerald-400">
-                ₹
-              </span>
-              <input
-                type="number"
-                min="1"
-                step="any"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200/90 bg-white/95 pl-7 pr-3 text-xs font-bold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
-              />
+            <div className="flex items-center gap-1">
+              {AMOUNT_PRESETS.map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => handleAddPresetAmount(val)}
+                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300"
+                >
+                  +₹{val}
+                </button>
+              ))}
             </div>
           </div>
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-extrabold text-slate-500 dark:text-slate-400">
+              ₹
+            </span>
+            <input
+              id="quick-add-amount"
+              type="number"
+              min="1"
+              step="any"
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className={`h-11 w-full pl-8 text-base ${controlClass} tabular-nums font-extrabold`}
+              required
+            />
+          </div>
+        </div>
 
-          {/* DATE */}
+        {/* 2. NOTE (AUTO-GUESSES CATEGORY) & DATE */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_135px]">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Note <span className="font-normal text-slate-400">(optional)</span>
+            </label>
+            <input
+              id="quick-add-note"
+              type="text"
+              placeholder="e.g. Chai, Petrol, Blinkit..."
+              value={title}
+              onChange={(e) => handleNoteChange(e.target.value)}
+              className={`h-10 w-full ${controlClass}`}
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Date
             </label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-2.5 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
+              className={`h-10 w-full px-2.5 ${controlClass}`}
             />
           </div>
         </div>
 
-        {/* 3. CATEGORY & PAYMENT ACCOUNT */}
+        {/* 3. CATEGORY (AUTO-DETECTED / OPTIONAL) & PAYMENT MODE */}
         <div className={accounts.length > 0 ? "grid grid-cols-2 gap-2.5" : ""}>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-              Category
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Category <span className="font-normal text-slate-400">(auto)</span>
             </label>
             <select
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-3 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setManualCategory(Boolean(e.target.value));
+              }}
+              className={`h-10 w-full ${controlClass}`}
             >
-              <option value="">Select Category</option>
+              <option value="">Auto / Uncategorized</option>
               {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
+                <option key={cat.id} value={String(cat.id)}>
                   {cat.name}
                 </option>
               ))}
@@ -353,13 +424,13 @@ export default function AddExpenseQuick() {
 
           {accounts.length > 0 && (
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Payment Mode
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Wallet
               </label>
               <select
                 value={effectiveAccountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="h-10 w-full appearance-none rounded-xl border border-slate-200/90 bg-white/95 px-3 text-xs font-semibold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-800 dark:bg-slate-950 dark:text-white dark:focus:border-emerald-500"
+                className={`h-10 w-full ${controlClass}`}
               >
                 <option value="">No Wallet</option>
                 {accounts.map((acc) => (
@@ -372,14 +443,13 @@ export default function AddExpenseQuick() {
           )}
         </div>
 
-        {/* 4. SUBMIT BUTTON */}
         <button
           type="submit"
           disabled={loading}
-          className="mt-1.5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-600 to-green-600 px-4 text-xs font-bold text-white shadow-md shadow-emerald-500/25 transition-all duration-300 hover:scale-[1.01] hover:shadow-emerald-500/40 hover:from-emerald-600 hover:to-green-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
         >
-          <Plus size={16} className="stroke-[3]" />
-          <span>{loading ? "Adding Expense..." : "Add Expense"}</span>
+          <Plus size={16} />
+          <span>{loading ? "Saving..." : "Save Expense"}</span>
         </button>
       </form>
     </section>

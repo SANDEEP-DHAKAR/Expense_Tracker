@@ -21,22 +21,20 @@ import {
   Layers,
   TrendingUp,
   PieChart as PieIcon,
-  Sparkles,
 } from "lucide-react";
 
 import { useDashboard } from "../../context/DashboardContextValue";
 import { formatCurrency } from "../../utils/format";
 
-// Vibrant, modern fintech palette
 const PALETTE = [
-  { main: "#10b981", light: "#34d399", dark: "#059669", bg: "bg-emerald-500/15", text: "text-emerald-700 dark:text-emerald-300" },
-  { main: "#06b6d4", light: "#22d3ee", dark: "#0891b2", bg: "bg-cyan-500/15", text: "text-cyan-700 dark:text-cyan-300" },
-  { main: "#8b5cf6", light: "#a78bfa", dark: "#7c3aed", bg: "bg-violet-500/15", text: "text-violet-700 dark:text-violet-300" },
-  { main: "#f59e0b", light: "#fbbf24", dark: "#d97706", bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300" },
-  { main: "#f43f5e", light: "#fb7185", dark: "#e11d48", bg: "bg-rose-500/15", text: "text-rose-700 dark:text-rose-300" },
-  { main: "#3b82f6", light: "#60a5fa", dark: "#2563eb", bg: "bg-blue-500/15", text: "text-blue-700 dark:text-blue-300" },
-  { main: "#14b8a6", light: "#2dd4bf", dark: "#0d9488", bg: "bg-teal-500/15", text: "text-teal-700 dark:text-teal-300" },
-  { main: "#ec4899", light: "#f472b6", dark: "#db2777", bg: "bg-pink-500/15", text: "text-pink-700 dark:text-pink-300" },
+  { main: "#4f46e5", light: "#6366f1", dark: "#4338ca" }, // Indigo
+  { main: "#0284c7", light: "#0ea5e9", dark: "#0369a1" }, // Sky
+  { main: "#0d9488", light: "#14b8a6", dark: "#0f766e" }, // Teal
+  { main: "#d97706", light: "#f59e0b", dark: "#b45309" }, // Amber
+  { main: "#e11d48", light: "#f43f5e", dark: "#be123c" }, // Coral Rose
+  { main: "#059669", light: "#10b981", dark: "#047857" }, // Emerald
+  { main: "#7c3aed", light: "#8b5cf6", dark: "#6d28d9" }, // Violet
+  { main: "#475569", light: "#64748b", dark: "#334155" }, // Slate
 ];
 
 function formatMonthDisplay(monthStr) {
@@ -53,19 +51,18 @@ function formatMonthDisplay(monthStr) {
   return monthStr;
 }
 
-// Glassmorphic modern tooltip
 function CustomTooltip({ active, payload, label, isPercent = false }) {
   if (!active || !payload || !payload.length) return null;
   const item = payload[0];
   const value = item.value;
   const title = item.payload?.name || formatMonthDisplay(label || item.payload?.month);
-  const color = item.color || item.payload?.fill || "#10b981";
+  const color = item.color || item.payload?.fill || "#4f46e5";
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-emerald-200/80 bg-white/95 px-4 py-3 shadow-[0_16px_36px_rgba(16,185,129,0.15)] backdrop-blur-2xl dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <div className="flex items-center gap-2">
         <span
-          className="h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900"
+          className="h-2.5 w-2.5 rounded-full"
           style={{ backgroundColor: color }}
         />
         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -74,11 +71,11 @@ function CustomTooltip({ active, payload, label, isPercent = false }) {
       </div>
 
       <div className="mt-1 flex items-baseline gap-2">
-        <p className="text-base font-black text-slate-900 dark:text-white">
+        <p className="tabular-nums text-sm font-extrabold text-slate-900 dark:text-white">
           {formatCurrency(value)}
         </p>
         {isPercent && item.payload?.percent ? (
-          <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
             ({item.payload.percent}%)
           </span>
         ) : null}
@@ -87,7 +84,6 @@ function CustomTooltip({ active, payload, label, isPercent = false }) {
   );
 }
 
-// Comparison Tooltip: Budget vs Spent + Bachat / Overbudget
 function ComparisonTooltip({ active, payload, label }) {
   if (!active || !payload || !payload.length) return null;
   const currentData = payload[0]?.payload;
@@ -98,47 +94,47 @@ function ComparisonTooltip({ active, payload, label }) {
   const isSaved = diff >= 0;
 
   return (
-    <div className="min-w-[210px] overflow-hidden rounded-2xl border border-emerald-200/80 bg-white/95 p-4 shadow-[0_16px_36px_rgba(16,185,129,0.15)] backdrop-blur-2xl dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="min-w-[205px] rounded-xl border border-slate-200 bg-white/95 p-3.5 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <div className="border-b border-slate-100 pb-2 dark:border-slate-800">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           {monthName} Analysis
         </p>
       </div>
 
-      <div className="mt-3 space-y-2">
-        <div className="flex items-center justify-between text-xs">
+      <div className="mt-2.5 space-y-1.5 text-xs">
+        <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-blue-200 dark:ring-blue-900/50" />
-            Budget Target:
+            <span className="h-2 w-2 rounded-full bg-slate-400" />
+            Budget Target
           </span>
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="tabular-nums font-bold text-slate-900 dark:text-white">
             {budget > 0 ? formatCurrency(budget) : "Not Set"}
           </span>
         </div>
 
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900/50" />
-            Actual Spent:
+            <span className="h-2 w-2 rounded-full bg-indigo-600" />
+            Actual Spent
           </span>
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="tabular-nums font-bold text-slate-900 dark:text-white">
             {formatCurrency(spent)}
           </span>
         </div>
 
         {budget > 0 && (
-          <div className="mt-2.5 border-t border-dashed border-slate-200 pt-2 dark:border-slate-800">
-            <div className="flex items-center justify-between text-xs font-black">
+          <div className="mt-2 border-t border-dashed border-slate-200 pt-2 dark:border-slate-800">
+            <div className="flex items-center justify-between font-bold">
               <span className={isSaved ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
-                {isSaved ? "Bachat (Saved):" : "Over Budget:"}
+                {isSaved ? "Saved" : "Over Budget"}
               </span>
-              <span className={isSaved ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+              <span className={`tabular-nums ${isSaved ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                 {isSaved ? `+${formatCurrency(diff)}` : `-${formatCurrency(Math.abs(diff))}`}
               </span>
             </div>
             <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-              <span>Usage:</span>
-              <span>{Math.round((spent / budget) * 100)}%</span>
+              <span>Usage</span>
+              <span className="tabular-nums">{Math.round((spent / budget) * 100)}%</span>
             </div>
           </div>
         )}
@@ -157,40 +153,40 @@ function CashflowTooltip({ active, payload, label }) {
   const isPositive = net >= 0;
 
   return (
-    <div className="min-w-[210px] overflow-hidden rounded-2xl border border-cyan-200/80 bg-white/95 p-4 shadow-[0_16px_36px_rgba(6,182,212,0.15)] backdrop-blur-2xl dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="min-w-[205px] rounded-xl border border-slate-200 bg-white/95 p-3.5 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <div className="border-b border-slate-100 pb-2 dark:border-slate-800">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           {monthName} Cashflow
         </p>
       </div>
 
-      <div className="mt-3 space-y-2">
-        <div className="flex items-center justify-between text-xs">
+      <div className="mt-2.5 space-y-1.5 text-xs">
+        <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
-            <span className="h-2.5 w-2.5 rounded-full bg-cyan-500 ring-2 ring-cyan-200 dark:ring-cyan-900/50" />
-            Income:
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Income
           </span>
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="tabular-nums font-bold text-slate-900 dark:text-white">
             {formatCurrency(income)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-rose-200 dark:ring-rose-900/50" />
-            Expenses:
+            <span className="h-2 w-2 rounded-full bg-rose-500" />
+            Expenses
           </span>
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="tabular-nums font-bold text-slate-900 dark:text-white">
             {formatCurrency(spent)}
           </span>
         </div>
 
-        <div className="mt-2.5 border-t border-dashed border-slate-200 pt-2 dark:border-slate-800">
-          <div className="flex items-center justify-between text-xs font-black">
+        <div className="mt-2 border-t border-dashed border-slate-200 pt-2 dark:border-slate-800">
+          <div className="flex items-center justify-between font-bold">
             <span className={isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
-              Net Cashflow:
+              Net Cashflow
             </span>
-            <span className={isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+            <span className={`tabular-nums ${isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
               {isPositive ? `+${formatCurrency(net)}` : `-${formatCurrency(Math.abs(net))}`}
             </span>
           </div>
@@ -203,16 +199,16 @@ function CashflowTooltip({ active, payload, label }) {
 function EmptyChart({ icon, title, description }) {
   const IconComponent = icon;
   return (
-    <div className="flex h-[320px] flex-col items-center justify-center rounded-[28px] border border-dashed border-emerald-200/70 bg-emerald-50/20 p-6 text-center dark:border-emerald-900/30 dark:bg-emerald-950/10">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-lg shadow-emerald-500/20">
-        {IconComponent ? <IconComponent size={28} /> : null}
+    <div className="flex h-[300px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center dark:border-slate-800 dark:bg-slate-900/40">
+      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+        {IconComponent ? <IconComponent size={22} /> : null}
       </div>
 
-      <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
         {title}
       </h3>
 
-      <p className="mt-1.5 max-w-xs text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+      <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
         {description}
       </p>
     </div>
@@ -222,11 +218,9 @@ function EmptyChart({ icon, title, description }) {
 export default function ChartsSection() {
   const { summary } = useDashboard();
 
-  // Toggle states for chart modes
-  const [monthlyChartType, setMonthlyChartType] = useState("area"); // 'area' | 'bar'
-  const [categoryChartType, setCategoryChartType] = useState("donut"); // 'donut' | 'bar'
+  const [monthlyChartType, setMonthlyChartType] = useState("area");
+  const [categoryChartType, setCategoryChartType] = useState("donut");
 
-  // Prepared monthly data
   const monthlyData = useMemo(() => {
     const raw = summary?.monthly_graph || [];
     return raw.map((item) => ({
@@ -240,7 +234,6 @@ export default function ChartsSection() {
     }));
   }, [summary?.monthly_graph]);
 
-  // Monthly summary stats
   const monthlyStats = useMemo(() => {
     if (!monthlyData.length) return { total: 0, peakMonth: "", peakVal: 0, avg: 0 };
     const total = monthlyData.reduce((acc, d) => acc + d.total, 0);
@@ -257,7 +250,6 @@ export default function ChartsSection() {
     };
   }, [monthlyData]);
 
-  // Prepared category data with percentages & colors
   const categoryData = useMemo(() => {
     const raw = summary?.category_breakdown || [];
     const total = raw.reduce((acc, c) => acc + Number(c.total || 0), 0);
@@ -270,7 +262,6 @@ export default function ChartsSection() {
         total: amount,
         percent,
         color: color.main,
-        colorObj: color,
       };
     });
   }, [summary?.category_breakdown]);
@@ -280,111 +271,76 @@ export default function ChartsSection() {
   }, [categoryData]);
 
   return (
-    <div className="grid gap-6 2xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-stretch">
       {/* 1. MONTHLY SPENDING TREND */}
-      <section className="group relative overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/80 p-5 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl transition-all duration-500 hover:shadow-[0_25px_85px_rgba(16,185,129,0.12)] sm:p-6 dark:border-emerald-900/30 dark:bg-slate-950/70">
-        {/* Glow ambient decoration */}
-        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 left-0 h-32 w-32 rounded-full bg-lime-400/5 blur-3xl" />
-
-        {/* HEADER */}
-        <div className="relative z-10 mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="sf-card flex flex-col justify-between p-5 sm:p-6 xl:col-span-7">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/60 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
               <TrendingUp size={12} />
               Analytics
             </div>
 
-            <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+            <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Monthly Trend
             </h2>
 
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {monthlyChartType === "comparison"
-                ? "Compare monthly budget targets against actual spendings"
+                ? "Monthly budget targets vs actual spending"
                 : monthlyChartType === "cashflow"
-                  ? "Compare monthly income inflows against total expenses"
+                  ? "Monthly income inflows vs total expenses"
                   : monthlyStats.peakMonth
                     ? `Peak: ${monthlyStats.peakMonth} (${formatCurrency(monthlyStats.peakVal)}) • Avg: ${formatCurrency(monthlyStats.avg)}/mo`
                     : "Visual timeline of your expenses"}
             </p>
           </div>
 
-          {/* VIEW TOGGLE */}
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-emerald-200/60 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-            <button
-              type="button"
-              onClick={() => setMonthlyChartType("area")}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all ${
-                monthlyChartType === "area"
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/20"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              <Activity size={13} />
-              Area
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMonthlyChartType("bar")}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all ${
-                monthlyChartType === "bar"
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/20"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              <BarChart3 size={13} />
-              Bar
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMonthlyChartType("comparison")}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all ${
-                monthlyChartType === "comparison"
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/20"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              <Layers size={13} />
-              Vs Budget
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMonthlyChartType("cashflow")}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all ${
-                monthlyChartType === "cashflow"
-                  ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              }`}
-            >
-              <ArrowLeftRight size={13} />
-              Cashflow
-            </button>
+          <div className="inline-flex flex-wrap items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
+            {[
+              { id: "area", label: "Area", icon: Activity },
+              { id: "bar", label: "Bar", icon: BarChart3 },
+              { id: "comparison", label: "Vs Budget", icon: Layers },
+              { id: "cashflow", label: "Cashflow", icon: ArrowLeftRight },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = monthlyChartType === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMonthlyChartType(tab.id)}
+                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon size={13} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* COMPARISON LEGEND */}
         {monthlyChartType === "comparison" && (
-          <div className="relative z-10 mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
+          <div className="mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-              <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+              <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
               <span>Budget Target</span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
               <span>Actual Spent</span>
             </div>
           </div>
         )}
 
-        {/* CASHFLOW LEGEND */}
         {monthlyChartType === "cashflow" && (
-          <div className="relative z-10 mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
+          <div className="mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-              <span className="h-2.5 w-2.5 rounded-full bg-cyan-500" />
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
               <span>Income</span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
@@ -394,32 +350,30 @@ export default function ChartsSection() {
           </div>
         )}
 
-        {/* CHART BODY */}
         {monthlyData.length === 0 ? (
           <EmptyChart
             icon={TrendingUp}
             title="No monthly data yet"
-            description="Your monthly spending graph will visualize your expenses as soon as you record transactions."
+            description="Your monthly spending graph will appear here once you record transactions."
           />
         ) : (
-          <div className="relative z-10 h-[320px] w-full">
+          <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               {monthlyChartType === "area" ? (
                 <AreaChart
                   data={monthlyData}
-                  margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                 >
                   <defs>
-                    {/* Glowing gradient */}
-                    <linearGradient id="modernAreaGlow" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity={0.4} />
-                      <stop offset="60%" stopColor="#059669" stopOpacity={0.12} />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity={0.0} />
+                    <linearGradient id="sfAreaGlow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.26} />
+                      <stop offset="70%" stopColor="#6366f1" stopOpacity={0.07} />
+                      <stop offset="100%" stopColor="#6366f1" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
 
                   <CartesianGrid
-                    stroke="rgba(148, 163, 184, 0.15)"
+                    stroke="rgba(148, 163, 184, 0.16)"
                     strokeDasharray="4 4"
                     vertical={false}
                   />
@@ -443,32 +397,31 @@ export default function ChartsSection() {
                   <Area
                     type="monotone"
                     dataKey="total"
-                    stroke="#10b981"
-                    strokeWidth={3.5}
-                    fill="url(#modernAreaGlow)"
+                    stroke="#4f46e5"
+                    strokeWidth={3}
+                    fill="url(#sfAreaGlow)"
                     activeDot={{
-                      r: 7,
+                      r: 6,
                       stroke: "#ffffff",
-                      strokeWidth: 3,
-                      fill: "#10b981",
-                      className: "shadow-lg",
+                      strokeWidth: 2.5,
+                      fill: "#4f46e5",
                     }}
                   />
                 </AreaChart>
               ) : monthlyChartType === "bar" ? (
                 <BarChart
                   data={monthlyData}
-                  margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                 >
                   <defs>
-                    <linearGradient id="modernMonthlyBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#34d399" />
-                      <stop offset="100%" stopColor="#059669" />
+                    <linearGradient id="sfMonthlyBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6366f1" />
+                      <stop offset="100%" stopColor="#4338ca" />
                     </linearGradient>
                   </defs>
 
                   <CartesianGrid
-                    stroke="rgba(148, 163, 184, 0.15)"
+                    stroke="rgba(148, 163, 184, 0.16)"
                     strokeDasharray="4 4"
                     vertical={false}
                   />
@@ -491,30 +444,30 @@ export default function ChartsSection() {
 
                   <Bar
                     dataKey="total"
-                    fill="url(#modernMonthlyBar)"
-                    radius={[10, 10, 0, 0]}
-                    maxBarSize={48}
+                    fill="url(#sfMonthlyBar)"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={44}
                   />
                 </BarChart>
               ) : monthlyChartType === "cashflow" ? (
                 <BarChart
                   data={monthlyData}
-                  margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                   barGap={6}
                 >
                   <defs>
-                    <linearGradient id="modernIncomeBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#22d3ee" />
-                      <stop offset="100%" stopColor="#0284c7" />
+                    <linearGradient id="sfIncomeBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="#059669" />
                     </linearGradient>
-                    <linearGradient id="modernCashflowExpenseBar" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient id="sfExpenseBar" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#fb7185" />
                       <stop offset="100%" stopColor="#e11d48" />
                     </linearGradient>
                   </defs>
 
                   <CartesianGrid
-                    stroke="rgba(148, 163, 184, 0.15)"
+                    stroke="rgba(148, 163, 184, 0.16)"
                     strokeDasharray="4 4"
                     vertical={false}
                   />
@@ -538,37 +491,37 @@ export default function ChartsSection() {
                   <Bar
                     name="Income"
                     dataKey="income"
-                    fill="url(#modernIncomeBar)"
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={28}
+                    fill="url(#sfIncomeBar)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={26}
                   />
                   <Bar
                     name="Expenses"
                     dataKey="total"
-                    fill="url(#modernCashflowExpenseBar)"
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={28}
+                    fill="url(#sfExpenseBar)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={26}
                   />
                 </BarChart>
               ) : (
                 <BarChart
                   data={monthlyData}
-                  margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                  margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                   barGap={6}
                 >
                   <defs>
-                    <linearGradient id="modernBudgetBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#60a5fa" />
-                      <stop offset="100%" stopColor="#2563eb" />
+                    <linearGradient id="sfBudgetBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#94a3b8" />
+                      <stop offset="100%" stopColor="#64748b" />
                     </linearGradient>
-                    <linearGradient id="modernSpentBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#34d399" />
-                      <stop offset="100%" stopColor="#059669" />
+                    <linearGradient id="sfSpentBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6366f1" />
+                      <stop offset="100%" stopColor="#4338ca" />
                     </linearGradient>
                   </defs>
 
                   <CartesianGrid
-                    stroke="rgba(148, 163, 184, 0.15)"
+                    stroke="rgba(148, 163, 184, 0.16)"
                     strokeDasharray="4 4"
                     vertical={false}
                   />
@@ -592,16 +545,16 @@ export default function ChartsSection() {
                   <Bar
                     name="Budget Target"
                     dataKey="budget"
-                    fill="url(#modernBudgetBar)"
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={28}
+                    fill="url(#sfBudgetBar)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={26}
                   />
                   <Bar
                     name="Actual Spent"
                     dataKey="total"
-                    fill="url(#modernSpentBar)"
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={28}
+                    fill="url(#sfSpentBar)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={26}
                   />
                 </BarChart>
               )}
@@ -610,39 +563,33 @@ export default function ChartsSection() {
         )}
       </section>
 
-      {/* 2. CATEGORY BREAKDOWN & DISTRIBUTION */}
-      <section className="group relative overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/80 p-5 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl transition-all duration-500 hover:shadow-[0_25px_85px_rgba(16,185,129,0.12)] sm:p-6 dark:border-emerald-900/30 dark:bg-slate-950/70">
-        {/* Glow ambient decoration */}
-        <div className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 right-0 h-32 w-32 rounded-full bg-emerald-400/5 blur-3xl" />
-
-        {/* HEADER */}
-        <div className="relative z-10 mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* 2. CATEGORY DISTRIBUTION */}
+      <section className="sf-card flex flex-col justify-between p-5 sm:p-6 xl:col-span-5">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200/60 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:border-cyan-900/40 dark:bg-cyan-950/30 dark:text-cyan-300">
-              <Sparkles size={12} />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <PieIcon size={12} />
               Distribution
             </div>
 
-            <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+            <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Category Spend
             </h2>
 
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {categoryData.length > 0
                 ? `${categoryData.length} categories • Total: ${formatCurrency(totalCategorySpend)}`
                 : "Understand where your money goes"}
             </p>
           </div>
 
-          {/* VIEW TOGGLE */}
-          <div className="flex items-center gap-1 rounded-2xl border border-emerald-200/60 bg-white/70 p-1 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="inline-flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setCategoryChartType("donut")}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                 categoryChartType === "donut"
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/20"
+                  ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               }`}
             >
@@ -653,9 +600,9 @@ export default function ChartsSection() {
             <button
               type="button"
               onClick={() => setCategoryChartType("bar")}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                 categoryChartType === "bar"
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/20"
+                  ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               }`}
             >
@@ -665,18 +612,17 @@ export default function ChartsSection() {
           </div>
         </div>
 
-        {/* CHART BODY */}
         {categoryData.length === 0 ? (
           <EmptyChart
             icon={BarChart3}
             title="No category insights yet"
-            description="Category-wise distribution and insights will display here once you add categorized expenses."
+            description="Category distribution will display here once you add categorized expenses."
           />
         ) : (
-          <div className="relative z-10 flex flex-col items-center">
+          <div className="flex flex-1 flex-col justify-center">
             {categoryChartType === "donut" ? (
               <div className="w-full">
-                <div className="relative h-[240px] w-full">
+                <div className="relative h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Tooltip content={<CustomTooltip isPercent />} />
@@ -686,48 +632,46 @@ export default function ChartsSection() {
                         nameKey="name"
                         cx="50%"
                         cy="50%"
-                        innerRadius={65}
-                        outerRadius={95}
-                        paddingAngle={4}
-                        cornerRadius={6}
+                        innerRadius={62}
+                        outerRadius={90}
+                        paddingAngle={3}
+                        cornerRadius={5}
                       >
                         {categoryData.map((entry, index) => (
                           <Cell
                             key={`cell-${index}`}
                             fill={entry.color}
-                            className="transition-all duration-300 hover:opacity-80"
+                            className="transition-opacity duration-200 hover:opacity-85"
                           />
                         ))}
                       </Pie>
                     </PieChart>
                   </ResponsiveContainer>
 
-                  {/* CENTER DONUT STAT */}
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Total Spend
                     </span>
-                    <span className="mt-0.5 text-lg font-black text-slate-900 dark:text-white sm:text-xl">
+                    <span className="tabular-nums mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">
                       {formatCurrency(totalCategorySpend, true)}
                     </span>
                   </div>
                 </div>
 
-                {/* MODERN CATEGORY CHIPS */}
-                <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  {categoryData.map((item) => (
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                  {categoryData.slice(0, 6).map((item) => (
                     <div
                       key={item.name}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/70 px-3 py-1.5 text-xs font-semibold backdrop-blur dark:border-slate-800 dark:bg-slate-900/60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1 text-[11px] font-semibold dark:border-slate-800 dark:bg-slate-900/70"
                     >
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: item.color }}
                       />
-                      <span className="text-slate-700 dark:text-slate-300">
+                      <span className="max-w-[90px] truncate text-slate-700 dark:text-slate-300">
                         {item.name}
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white">
+                      <span className="tabular-nums font-bold text-slate-900 dark:text-white">
                         {item.percent}%
                       </span>
                     </div>
@@ -735,14 +679,14 @@ export default function ChartsSection() {
                 </div>
               </div>
             ) : (
-              <div className="h-[320px] w-full">
+              <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={categoryData}
-                    margin={{ top: 12, right: 10, left: -20, bottom: 0 }}
+                    margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
                   >
                     <CartesianGrid
-                      stroke="rgba(148, 163, 184, 0.15)"
+                      stroke="rgba(148, 163, 184, 0.16)"
                       strokeDasharray="4 4"
                       vertical={false}
                     />
@@ -765,14 +709,14 @@ export default function ChartsSection() {
 
                     <Bar
                       dataKey="total"
-                      radius={[10, 10, 0, 0]}
-                      maxBarSize={48}
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={44}
                     >
                       {categoryData.map((entry, index) => (
                         <Cell
                           key={`bar-${index}`}
                           fill={entry.color}
-                          className="transition-all duration-300 hover:opacity-85"
+                          className="transition-opacity duration-200 hover:opacity-85"
                         />
                       ))}
                     </Bar>

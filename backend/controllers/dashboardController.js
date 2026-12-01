@@ -59,6 +59,7 @@ const getDashboard = async (req, res) => {
             summary: {
                 total_expense: Number(summary?.total_expense ?? 0),
                 monthly_expense: Number(summary?.monthly_expense ?? 0),
+                today_expense: Number(summary?.today_expense ?? 0),
                 total_income: Number(summary?.total_income ?? 0),
                 monthly_income: Number(summary?.monthly_income ?? 0),
                 net_balance: Number(summary?.net_balance ?? 0),

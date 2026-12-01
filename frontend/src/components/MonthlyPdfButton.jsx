@@ -45,9 +45,7 @@ export default function MonthlyPdfButton({
       disabled={downloading}
       className={
         className ||
-        `${secondaryButtonClass} ${
-          compact ? "h-10 px-3 text-xs" : ""
-        } border-emerald-200/80 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:text-emerald-300 dark:hover:bg-slate-800`
+        `${secondaryButtonClass} ${compact ? "h-9 px-3 text-xs" : ""}`
       }
       title={`Download PDF Statement for ${targetMonth}`}
     >

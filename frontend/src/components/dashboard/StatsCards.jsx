@@ -44,25 +44,22 @@ export default function StatsCards() {
   const hasIncome = totalIncome > 0 || monthlyIncome > 0;
 
   const cards = [
-    // 1. THIS MONTH INCOME
+    // 1. THIS MONTH INCOME (Semantic Emerald)
     {
       id: "monthly-income",
       eyebrow: "This Month Income",
       value: formatCurrency(monthlyIncome),
       subtitle: `All-time income: ${formatCurrency(totalIncome)}`,
       icon: Banknote,
-      gradient: "from-cyan-500 to-blue-600",
-      glowBg: "bg-cyan-500/15",
-      border:
-        "border-cyan-100/80 hover:border-cyan-300/80 dark:border-cyan-900/30 dark:hover:border-cyan-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(6,182,212,0.08)]",
+      accentBar: "from-emerald-500 to-teal-500",
+      iconBg: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
       badge:
         savingsRate !== null ? (
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               savingsRate >= 0
-                ? "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"
-                : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
             }`}
           >
             {savingsRate >= 0 ? (
@@ -78,13 +75,13 @@ export default function StatsCards() {
             )}
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-full bg-cyan-100/80 px-2.5 py-0.5 text-[11px] font-bold text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300">
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
             Inflow
           </span>
         ),
     },
 
-    // 2. THIS MONTH SPENT
+    // 2. THIS MONTH SPENT (Semantic Rose/Slate)
     {
       id: "this-month",
       eyebrow: "This Month Spent",
@@ -94,20 +91,17 @@ export default function StatsCards() {
           ? `Budget: ${formatCurrency(budgetLimit)} • Lifetime: ${formatCurrency(totalSpend)}`
           : `All-time spend: ${formatCurrency(totalSpend)}`,
       icon: CalendarDays,
-      gradient: "from-emerald-500 to-green-600",
-      glowBg: "bg-emerald-500/15",
-      border:
-        "border-emerald-100/80 hover:border-emerald-300/80 dark:border-emerald-900/30 dark:hover:border-emerald-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(16,185,129,0.08)]",
+      accentBar: "from-rose-500 to-orange-500",
+      iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300",
       badge:
         budgetLimit > 0 ? (
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               isOverbudget
-                ? "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
                 : isNearLimit
-                  ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
             }`}
           >
             {isOverbudget ? (
@@ -123,16 +117,16 @@ export default function StatsCards() {
             )}
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-            Current
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            Outflow
           </span>
         ),
     },
 
-    // 3. NET BALANCE / MONTHLY BACHAT
+    // 3. NET BALANCE (Executive Indigo)
     {
       id: "net-cashflow",
-      eyebrow: hasIncome ? "Net Balance (Cashflow)" : "Monthly Bachat (Savings)",
+      eyebrow: hasIncome ? "Net Balance (Cashflow)" : "Monthly Savings",
       value: hasIncome
         ? netBalance >= 0
           ? `+${formatCurrency(netBalance)}`
@@ -150,17 +144,14 @@ export default function StatsCards() {
             : "Spent over target limit"
           : "Set a budget or record income",
       icon: PiggyBank,
-      gradient: "from-amber-500 to-orange-600",
-      glowBg: "bg-amber-500/15",
-      border:
-        "border-amber-100/80 hover:border-amber-300/80 dark:border-amber-900/30 dark:hover:border-amber-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(245,158,11,0.08)]",
+      accentBar: "from-indigo-600 to-blue-600",
+      iconBg: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
       badge: hasIncome ? (
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
             netBalance >= 0
-              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-              : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
           }`}
         >
           {netBalance >= 0 ? (
@@ -177,10 +168,10 @@ export default function StatsCards() {
         </span>
       ) : budgetLimit > 0 ? (
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
             remaining >= 0
-              ? "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300"
-              : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
           }`}
         >
           {remaining >= 0 ? (
@@ -202,7 +193,7 @@ export default function StatsCards() {
       ),
     },
 
-    // 4. BUDGET UTILIZATION
+    // 4. BUDGET UTILIZATION (Slate/Indigo)
     {
       id: "budget-health",
       eyebrow: "Budget Utilization",
@@ -212,11 +203,16 @@ export default function StatsCards() {
           ? `${formatCurrency(Math.max(budgetLimit - spentInBudget, 0))} remaining`
           : "No monthly target active",
       icon: Gauge,
-      gradient: "from-violet-500 to-indigo-600",
-      glowBg: "bg-violet-500/15",
-      border:
-        "border-violet-100/80 hover:border-violet-300/80 dark:border-violet-900/30 dark:hover:border-violet-800/60",
-      shadow: "shadow-[0_12px_36px_rgba(139,92,246,0.08)]",
+      accentBar: isOverbudget
+        ? "from-rose-500 to-rose-600"
+        : isNearLimit
+          ? "from-amber-500 to-orange-500"
+          : "from-slate-700 to-indigo-600",
+      iconBg: isOverbudget
+        ? "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300"
+        : isNearLimit
+          ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
       showProgressBar: budgetLimit > 0,
       progressPercent: Math.min(budgetUsed, 100),
       badge:
@@ -224,10 +220,10 @@ export default function StatsCards() {
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
               isOverbudget
-                ? "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
                 : isNearLimit
-                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                  : "bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300"
+                  ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                  : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
             }`}
           >
             {isOverbudget ? (
@@ -256,56 +252,46 @@ export default function StatsCards() {
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => {
         const Icon = card.icon;
 
         return (
           <div
             key={card.id}
-            className={`group relative flex flex-col justify-between overflow-hidden rounded-[28px] border bg-white/80 p-5 backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-900/80 ${card.border} ${card.shadow}`}
+            className="sf-card sf-card-hover group relative flex flex-col justify-between overflow-hidden p-5"
           >
-            {/* AMBIENT RADIAL LIGHT GLOW */}
             <div
-              className={`pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full opacity-20 blur-2xl transition-all duration-500 group-hover:scale-125 group-hover:opacity-30 bg-gradient-to-br ${card.gradient}`}
+              className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r opacity-90 ${card.accentBar}`}
             />
 
-            {/* TOP LINE ACCENT */}
-            <div
-              className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r opacity-70 transition-opacity duration-300 group-hover:opacity-100 ${card.gradient}`}
-            />
-
-            {/* HEADER: EYEBROW + ICON */}
-            <div className="relative z-10 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
                   {card.eyebrow}
                 </p>
                 <div className="mt-1.5">{card.badge}</div>
               </div>
 
-              {/* ICON SQUIRCLE WITH FINTECH GRADIENT */}
               <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 ${card.gradient}`}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
               >
-                <Icon size={20} className="stroke-[2.2]" />
+                <Icon size={20} className="stroke-[2.1]" />
               </div>
             </div>
 
-            {/* MIDDLE: BIG VALUE */}
-            <div className="relative z-10 mt-4">
-              <h3 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+            <div className="mt-4">
+              <h3 className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[26px]">
                 {card.value}
               </h3>
             </div>
 
-            {/* FOOTER: PROGRESS BAR OR SUBTITLE */}
-            <div className="relative z-10 mt-3 border-t border-slate-100/80 pt-2.5 dark:border-slate-800/80">
+            <div className="mt-3.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
               {card.showProgressBar ? (
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     <span>Usage</span>
-                    <span>{card.subtitle}</span>
+                    <span className="tabular-nums">{card.subtitle}</span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
@@ -314,14 +300,14 @@ export default function StatsCards() {
                           ? "bg-rose-500"
                           : isNearLimit
                             ? "bg-amber-500"
-                            : "bg-gradient-to-r from-violet-500 to-indigo-600"
+                            : "bg-indigo-600"
                       }`}
                       style={{ width: `${card.progressPercent}%` }}
                     />
                   </div>
                 </div>
               ) : (
-                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <p className="tabular-nums truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                   {card.subtitle}
                 </p>
               )}

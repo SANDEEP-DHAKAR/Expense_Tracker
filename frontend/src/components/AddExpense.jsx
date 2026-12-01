@@ -25,6 +25,7 @@ import {
   parseUpiOrBillText,
   scanReceiptImageWithOcr,
 } from "../utils/receiptHelper";
+import { guessCategoryFromNote } from "../utils/smartExpenseHelper";
 
 export default function AddExpense({
   refresh,
@@ -43,6 +44,7 @@ export default function AddExpense({
 
   const [categoryId, setCategoryId] =
     useState("");
+  const [manualCategory, setManualCategory] = useState(false);
   const [accountId, setAccountId] = useState(null);
 
   const effectiveAccountId =
@@ -195,26 +197,21 @@ export default function AddExpense({
   const handleAdd = async (event) => {
     event?.preventDefault();
 
-    if (
-      !title.trim() ||
-      !amount ||
-      !date ||
-      !categoryId
-    ) {
-      toast.error(
-        "Please fill all expense fields"
-      );
-
+    if (!amount || !date) {
+      toast.error("Please enter expense amount and date");
       return;
     }
 
     if (Number(amount) <= 0) {
-      toast.error(
-        "Amount must be greater than 0"
-      );
-
+      toast.error("Amount must be greater than 0");
       return;
     }
+
+    const selectedCategory = categories.find(
+      (c) => String(c.id) === String(categoryId)
+    );
+    const resolvedNote =
+      title.trim() || selectedCategory?.name || "Expense";
 
     try {
       setLoading(true);
@@ -222,10 +219,10 @@ export default function AddExpense({
       await addExpense({
         amount: Number(amount),
         expenseDate: date,
-        categoryId: Number(categoryId),
+        ...(categoryId ? { categoryId: Number(categoryId) } : {}),
         ...(effectiveAccountId ? { accountId: Number(effectiveAccountId) } : {}),
         ...(receipt ? { receipt } : {}),
-        note: title.trim(),
+        note: resolvedNote,
       });
 
       setTitle("");
@@ -237,6 +234,7 @@ export default function AddExpense({
       );
 
       setCategoryId("");
+      setManualCategory(false);
       setReceipt(null);
       setSmsText("");
       setOcrPreviewText("");
@@ -265,41 +263,36 @@ export default function AddExpense({
   return (
     <form
       onSubmit={handleAdd}
-      className={`group relative overflow-hidden rounded-[30px] border border-emerald-200/30 bg-white/80 p-6 shadow-2xl shadow-emerald-500/5 backdrop-blur-xl transition-all duration-500 hover:shadow-emerald-500/10 dark:border-slate-800 dark:bg-slate-900/80 ${
+      className={`sf-card p-5 sm:p-6 ${
         compact ? "" : "mt-5"
       }`}
     >
-      {/* BACKGROUND GLOW */}
-      <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl" />
-
-      <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-lime-400/10 blur-3xl" />
-
       {/* HEADER */}
-      <div className="relative z-10 mb-6 flex items-start justify-between gap-4">
+      <div className="mb-5 flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/50 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <Sparkles size={12} />
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <Sparkles size={11} />
             Quick Add
           </div>
 
-          <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="mt-2.5 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
             Add Expense
           </h2>
 
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Capture transactions instantly
           </p>
         </div>
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
-          <Wallet size={22} />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-indigo-600">
+          <Wallet size={19} />
         </div>
       </div>
 
       {/* FORM */}
-      <div className="relative z-10 space-y-4">
+      <div className="space-y-4">
         {/* SMART SMS / RECEIPT OCR AUTO-FILL */}
-        <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+        <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-900/40 dark:bg-indigo-950/20">
           <input
             ref={ocrInputRef}
             type="file"
@@ -308,7 +301,7 @@ export default function AddExpense({
             className="hidden"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
               <Wand2 size={14} />
               Smart Auto-Fill (OCR / SMS)
             </div>
@@ -317,7 +310,7 @@ export default function AddExpense({
                 type="button"
                 disabled={scanningOcr || processingReceipt}
                 onClick={() => ocrInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
               >
                 {scanningOcr ? (
                   <>
@@ -334,7 +327,7 @@ export default function AddExpense({
               <button
                 type="button"
                 onClick={() => setShowSmsParser((prev) => !prev)}
-                className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 {showSmsParser ? "Hide SMS" : "Paste SMS"}
               </button>
@@ -386,7 +379,7 @@ export default function AddExpense({
                 <button
                   type="button"
                   onClick={handleParseSms}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
                 >
                   <Wand2 size={13} />
                   Parse & Auto-Fill
@@ -399,17 +392,22 @@ export default function AddExpense({
         {/* NOTE */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
-            Expense Note
+            Expense Note <span className="font-normal text-slate-400">(optional)</span>
           </label>
 
           <input
             type="text"
-            placeholder="Dinner, Shopping, Fuel..."
+            placeholder="Dinner, Shopping, Fuel, Chai..."
             value={title}
-            onChange={(event) =>
-              setTitle(event.target.value)
-            }
-            className={`h-12 w-full rounded-2xl px-4 ${controlClass}`}
+            onChange={(event) => {
+              const val = event.target.value;
+              setTitle(val);
+              if (!manualCategory && categories.length > 0) {
+                const guessed = guessCategoryFromNote(val, categories);
+                if (guessed) setCategoryId(String(guessed.id));
+              }
+            }}
+            className={`h-11 w-full rounded-xl px-3.5 ${controlClass}`}
           />
         </div>
 
@@ -417,18 +415,20 @@ export default function AddExpense({
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Amount
+              Amount *
             </label>
 
             <input
               type="number"
               min="1"
+              step="any"
               placeholder="₹ Enter amount"
               value={amount}
               onChange={(event) =>
                 setAmount(event.target.value)
               }
-              className={`h-12 w-full rounded-2xl px-4 ${controlClass}`}
+              className={`h-11 w-full rounded-xl px-3.5 ${controlClass} tabular-nums font-bold`}
+              required
             />
           </div>
 
@@ -443,7 +443,7 @@ export default function AddExpense({
               onChange={(event) =>
                 setDate(event.target.value)
               }
-              className={`h-12 w-full min-w-0 appearance-none rounded-2xl px-4 ${controlClass}`}
+              className={`h-11 w-full min-w-0 appearance-none rounded-xl px-3.5 ${controlClass}`}
             />
           </div>
         </div>
@@ -452,20 +452,19 @@ export default function AddExpense({
         <div className={accounts.length > 0 ? "grid gap-4 sm:grid-cols-2" : ""}>
           <div>
             <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Category
+              Category <span className="font-normal text-slate-400">(auto)</span>
             </label>
 
             <select
               value={categoryId}
-              onChange={(event) =>
-                setCategoryId(
-                  event.target.value
-                )
-              }
-              className={`h-12 w-full min-w-0 appearance-none rounded-2xl px-4 ${controlClass}`}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setManualCategory(Boolean(event.target.value));
+              }}
+              className={`h-11 w-full min-w-0 appearance-none rounded-xl px-3.5 ${controlClass}`}
             >
               <option value="">
-                Select category
+                Auto / Uncategorized
               </option>
 
               {categories.map((cat) => (
@@ -515,7 +514,7 @@ export default function AddExpense({
           />
 
           {receipt ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 dark:border-indigo-900/40 dark:bg-indigo-950/20">
               <div className="flex min-w-0 items-center gap-3">
                 {receipt.mimeType === "application/pdf" ? (
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
@@ -545,7 +544,7 @@ export default function AddExpense({
                     type="button"
                     disabled={scanningOcr}
                     onClick={() => runOcrOnReceiptData(receipt)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-60 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300"
                   >
                     <ScanLine size={13} />
                     {scanningOcr ? `${ocrProgress}%` : "Scan OCR"}
@@ -569,7 +568,7 @@ export default function AddExpense({
               type="button"
               disabled={processingReceipt}
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs font-semibold text-slate-600 transition hover:border-emerald-400 hover:bg-emerald-50/40 hover:text-emerald-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300 dark:hover:border-emerald-600 dark:hover:text-emerald-300"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs font-semibold text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50/40 hover:text-indigo-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
             >
               <Paperclip size={15} />
               {processingReceipt
@@ -583,9 +582,9 @@ export default function AddExpense({
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-600 px-5 text-sm font-bold text-white shadow-xl shadow-emerald-500/20 transition-all duration-300 hover:scale-[1.01] hover:shadow-emerald-500/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
         >
-          <Plus size={18} />
+          <Plus size={17} />
 
           {loading
             ? "Adding Expense..."

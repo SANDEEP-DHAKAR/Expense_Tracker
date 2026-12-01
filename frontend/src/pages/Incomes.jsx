@@ -306,13 +306,7 @@ export default function Incomes() {
 
   return (
     <AppShell>
-      {/* BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Cash Inflow Management"
           title="Income & Earnings"
@@ -322,9 +316,9 @@ export default function Incomes() {
               type="button"
               onClick={handleExportCsv}
               disabled={exporting || incomes.length === 0}
-              className={`${secondaryButtonClass} border-cyan-200/80 text-cyan-700 hover:bg-cyan-50 dark:border-cyan-900/40 dark:text-cyan-300 dark:hover:bg-cyan-950/30`}
+              className={secondaryButtonClass}
             >
-              <ArrowDownToLine size={16} />
+              <ArrowDownToLine size={15} />
               <span>{exporting ? "Exporting..." : "Export CSV"}</span>
             </button>
           }
@@ -332,61 +326,61 @@ export default function Incomes() {
 
         {/* SUMMARY CARDS */}
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="relative overflow-hidden rounded-[26px] border border-cyan-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(6,182,212,0.08)] backdrop-blur-2xl dark:border-cyan-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   This Month Income
                 </p>
-                <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+                <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
                   {formatCurrency(summary.monthly_income)}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   Current month earnings
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25">
-                <TrendingUp size={20} />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <TrendingUp size={19} />
               </div>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[26px] border border-emerald-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   All-Time Income
                 </p>
-                <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+                <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
                   {formatCurrency(summary.total_income)}
                 </h3>
                 <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   {summary.total_count} recorded entries
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 text-white shadow-lg shadow-emerald-500/25">
-                <Coins size={20} />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+                <Coins size={19} />
               </div>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-[26px] border border-violet-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(139,92,246,0.08)] backdrop-blur-2xl dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <div className="flex items-center justify-between">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   Top Income Source
                 </p>
-                <h3 className="mt-2 truncate text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+                <h3 className="mt-2 truncate text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
                   {topSource ? topSource.source : "None yet"}
                 </h3>
-                <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <p className="tabular-nums mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   {topSource
                     ? `${formatCurrency(topSource.total)} total`
                     : "Add an income to see"}
                 </p>
               </div>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-500/25">
-                <Briefcase size={20} />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                <Briefcase size={19} />
               </div>
             </div>
           </div>

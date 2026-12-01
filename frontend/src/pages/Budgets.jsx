@@ -261,24 +261,18 @@ export default function Budgets() {
 
   return (
     <AppShell>
-      {/* AMBIENT BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-28 -top-28 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute -right-28 bottom-0 h-80 w-80 rounded-full bg-cyan-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         {/* PAGE HEADER */}
         <PageHeader
-          eyebrow="SMART FINANCIAL PLANNING"
+          eyebrow="Smart Financial Planning"
           title="Monthly Budgets & Analysis"
-          description="Track your monthly budget limits, analyze actual spending, and review your savings (bachat) month-by-month."
+          description="Track your monthly budget limits, analyze actual spending, and review your savings month-by-month."
           actions={
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={loadData}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 text-xs font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100 hover:shadow dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
               >
                 <RotateCcw size={14} />
                 Refresh Data
@@ -288,20 +282,13 @@ export default function Budgets() {
         />
 
         {loading ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="rounded-[28px] border border-white/20 bg-white/70 p-4 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/80"
-                >
-                  <PanelSkeleton rows={2} />
-                </div>
+                <PanelSkeleton key={i} rows={2} />
               ))}
             </div>
-            <div className="rounded-[28px] border border-white/20 bg-white/70 p-6 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-              <PanelSkeleton rows={6} />
-            </div>
+            <PanelSkeleton rows={6} />
           </div>
         ) : (
           <>

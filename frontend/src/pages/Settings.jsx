@@ -232,12 +232,7 @@ export default function Settings() {
 
   return (
     <AppShell>
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Account, Security & Preferences"
           title="Profile & Settings"
@@ -247,7 +242,7 @@ export default function Settings() {
               type="button"
               onClick={handleDownloadBackup}
               disabled={downloadingBackup}
-              className={`${secondaryButtonClass} border-emerald-200/80 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:text-emerald-300`}
+              className={secondaryButtonClass}
             >
               <Download size={15} />
               <span>
@@ -258,24 +253,20 @@ export default function Settings() {
         />
 
         {loading ? (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-[30px] border border-white/20 bg-white/75 p-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-              <PanelSkeleton rows={6} />
-            </div>
-            <div className="rounded-[30px] border border-white/20 bg-white/75 p-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-              <PanelSkeleton rows={6} />
-            </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <PanelSkeleton rows={6} />
+            <PanelSkeleton rows={6} />
           </div>
         ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
             {/* 1. PROFILE & PREFERENCES */}
             <form
               onSubmit={handleSaveProfile}
-              className="rounded-[30px] border border-cyan-100/70 bg-white/85 p-6 shadow-[0_20px_80px_rgba(6,182,212,0.08)] backdrop-blur-2xl dark:border-slate-800 dark:bg-slate-900/85"
+              className="sf-card p-5 sm:p-6"
             >
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-lg font-black text-white shadow-lg shadow-cyan-500/25">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-base font-extrabold text-white shadow-sm dark:bg-indigo-600">
                     {profileInfo.name?.charAt(0)?.toUpperCase() || "U"}
                   </div>
                   <div>
@@ -284,7 +275,7 @@ export default function Settings() {
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Member since {formatDate(profileInfo.created_at)} •{" "}
-                      <span className="uppercase font-bold text-cyan-600 dark:text-cyan-400">
+                      <span className="font-bold uppercase text-indigo-700 dark:text-indigo-400">
                         {profileInfo.role}
                       </span>
                     </p>

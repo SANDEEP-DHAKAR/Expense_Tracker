@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BookOpen,
+  Check,
   CheckCircle2,
   Handshake,
   MessageCircle,
@@ -41,6 +44,10 @@ import {
 import { formatCurrency, formatDate } from "../utils/format";
 
 export default function Splits() {
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get("mode") || "udhar";
+  const initialDir = searchParams.get("dir") === "i_owe" ? "i_owe" : "they_owe";
+
   const [contacts, setContacts] = useState([]);
   const [bills, setBills] = useState([]);
   const [settlements, setSettlements] = useState([]);
@@ -57,11 +64,20 @@ export default function Splits() {
   const [accounts, setAccounts] = useState([]);
   const [userProfile, setUserProfile] = useState({ name: "", upi_id: "" });
   const [remindContact, setRemindContact] = useState(null);
+  const [khataContact, setKhataContact] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Left panel mode: 'split' | 'udhar' | 'contact'
-  const [panelMode, setPanelMode] = useState("split");
+  // Left panel mode: 'udhar' | 'split' | 'contact'
+  const [panelMode, setPanelMode] = useState(
+    ["udhar", "split", "contact"].includes(initialMode) ? initialMode : "udhar"
+  );
   const [submitting, setSubmitting] = useState(false);
+
+  // Inline quick friend add (used inside udhar & split forms)
+  const [inlineFriendOpen, setInlineFriendOpen] = useState(false);
+  const [inlineFriendName, setInlineFriendName] = useState("");
+  const [inlineFriendPhone, setInlineFriendPhone] = useState("");
+  const [savingInlineFriend, setSavingInlineFriend] = useState(false);
 
   // Contact form
   const [editingContactId, setEditingContactId] = useState(null);
@@ -90,10 +106,10 @@ export default function Splits() {
     note: "",
   });
 
-  // Direct Udhar form
+  // Direct Udhar (Lena-Dena) form
   const [udharForm, setUdharForm] = useState({
     contactId: "",
-    direction: "they_owe",
+    direction: initialDir,
     amount: "",
     title: "",
     transactionDate: new Date().toISOString().slice(0, 10),
@@ -110,11 +126,23 @@ export default function Splits() {
     note: "",
   });
   const [savingSettlement, setSavingSettlement] = useState(false);
+  const [quickSettlingId, setQuickSettlingId] = useState(null);
 
   // Right panel filters & ledger tab
   const [search, setSearch] = useState("");
   const [balanceFilter, setBalanceFilter] = useState("all");
   const [ledgerTab, setLedgerTab] = useState("bills"); // 'bills' | 'settlements'
+
+  useEffect(() => {
+    const modeParam = searchParams.get("mode");
+    const dirParam = searchParams.get("dir");
+    if (modeParam && ["udhar", "split", "contact"].includes(modeParam)) {
+      setPanelMode(modeParam);
+    }
+    if (dirParam === "they_owe" || dirParam === "i_owe") {
+      setUdharForm((p) => ({ ...p, direction: dirParam }));
+    }
+  }, [searchParams]);
 
   const loadData = useCallback(async () => {
     try {
@@ -127,7 +155,8 @@ export default function Splits() {
       ]);
 
       const payload = splitsRes?.data?.data || {};
-      setContacts(payload.contacts || []);
+      const nextContacts = payload.contacts || [];
+      setContacts(nextContacts);
       setBills(payload.bills || []);
       setSettlements(payload.settlements || []);
       setSummary(
@@ -148,6 +177,10 @@ export default function Splits() {
         name: profData.user?.name || "",
         upi_id: profData.preferences?.upi_id || "",
       });
+
+      setKhataContact((curr) =>
+        curr ? nextContacts.find((c) => c.id === curr.id) || null : null
+      );
     } catch (err) {
       console.error("LOAD SPLITS ERROR:", err);
       toast.error(err?.response?.data?.message || "Failed to load splits & udhar");
@@ -158,7 +191,50 @@ export default function Splits() {
 
   useEffect(() => {
     loadData();
+    const onGlobalUpdate = () => loadData();
+    window.addEventListener("sf:data-updated", onGlobalUpdate);
+    return () => window.removeEventListener("sf:data-updated", onGlobalUpdate);
   }, [loadData]);
+
+  // Inline Quick Add Friend (without leaving Udhar or Split tab)
+  const handleInlineAddFriend = async () => {
+    const cleanName = inlineFriendName.trim();
+    if (!cleanName) {
+      toast.error("Friend name is required");
+      return;
+    }
+
+    try {
+      setSavingInlineFriend(true);
+      const res = await createSplitContact({
+        name: cleanName,
+        phone: inlineFriendPhone.trim() || null,
+      });
+      const created = res?.data?.data;
+      toast.success(`${cleanName} added!`);
+      setInlineFriendName("");
+      setInlineFriendPhone("");
+      setInlineFriendOpen(false);
+      await loadData();
+
+      if (created?.id) {
+        if (panelMode === "udhar") {
+          setUdharForm((p) => ({ ...p, contactId: String(created.id) }));
+        } else if (panelMode === "split") {
+          setSplitForm((p) => ({
+            ...p,
+            participantIds: p.participantIds.includes(created.id)
+              ? p.participantIds
+              : [...p.participantIds, created.id],
+          }));
+        }
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to add friend");
+    } finally {
+      setSavingInlineFriend(false);
+    }
+  };
 
   // Contact CRUD
   const resetContactForm = () => {
@@ -221,6 +297,7 @@ export default function Splits() {
     try {
       await deleteSplitContact(contact.id);
       if (editingContactId === contact.id) resetContactForm();
+      if (khataContact?.id === contact.id) setKhataContact(null);
       toast.success("Contact removed");
       await loadData();
     } catch (err) {
@@ -313,12 +390,12 @@ export default function Splits() {
     }
   };
 
-  // Direct Udhar Handler
+  // Direct Udhar (Lena-Dena) Handler
   const handleCreateUdhar = async (e) => {
     e.preventDefault();
     const amt = Number(udharForm.amount);
     if (!udharForm.contactId) {
-      toast.error("Select a contact");
+      toast.error("Select or add a person first");
       return;
     }
     if (!amt || amt <= 0) {
@@ -327,7 +404,7 @@ export default function Splits() {
     }
 
     const defaultTitle =
-      udharForm.direction === "they_owe" ? "Udhar Given" : "Udhar Taken";
+      udharForm.direction === "they_owe" ? "Udhar Given (Lena Hai)" : "Udhar Taken (Dena Hai)";
 
     try {
       setSubmitting(true);
@@ -341,7 +418,7 @@ export default function Splits() {
         note: udharForm.note.trim() || null,
       });
       setUdharForm((p) => ({ ...p, amount: "", title: "", note: "" }));
-      toast.success("Udhar entry recorded!");
+      toast.success("Lena-Dena entry recorded!");
       await loadData();
     } catch (err) {
       console.error("CREATE UDHAR ERROR:", err);
@@ -351,7 +428,35 @@ export default function Splits() {
     }
   };
 
-  // Settlement Handlers
+  // 1-Tap Full Settle
+  const handleQuickFullSettle = async (contact) => {
+    const absAmount = Math.abs(Number(contact.net_balance || 0));
+    if (absAmount <= 0) return;
+
+    const direction = contact.net_balance > 0 ? "received" : "paid";
+    try {
+      setQuickSettlingId(contact.id);
+      await createSplitSettlement({
+        contactId: contact.id,
+        direction,
+        amount: absAmount,
+        settlementDate: new Date().toISOString().slice(0, 10),
+        note: "Full settlement",
+      });
+      toast.success(
+        direction === "received"
+          ? `Marked ${formatCurrency(absAmount)} received from ${contact.name}!`
+          : `Marked ${formatCurrency(absAmount)} paid to ${contact.name}!`
+      );
+      await loadData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Quick settle failed");
+    } finally {
+      setQuickSettlingId(null);
+    }
+  };
+
+  // Partial / Custom Settlement Handlers
   const openSettlePanel = (contact) => {
     if (settleContactId === contact.id) {
       setSettleContactId(null);
@@ -434,28 +539,111 @@ export default function Splits() {
     });
   }, [contacts, search, balanceFilter]);
 
+  // Personal Khata entries for selected friend
+  const khataEntries = useMemo(() => {
+    if (!khataContact) return [];
+    const cid = Number(khataContact.id);
+    const items = [];
+
+    bills.forEach((b) => {
+      const share = (b.shares || []).find((s) => Number(s.contact_id) === cid);
+      if (share) {
+        items.push({
+          id: `bill-${b.id}-${share.id}`,
+          kind: "bill",
+          rawId: b.id,
+          date: b.transaction_date,
+          title: b.title,
+          note: b.note,
+          splitType: b.split_type,
+          direction: share.direction, // 'they_owe' | 'i_owe'
+          amount: Number(share.amount || 0),
+          totalBill: Number(b.total_amount || 0),
+        });
+      }
+    });
+
+    settlements.forEach((st) => {
+      if (Number(st.contact_id) === cid) {
+        items.push({
+          id: `settle-${st.id}`,
+          kind: "settlement",
+          rawId: st.id,
+          date: st.settlement_date,
+          title:
+            st.direction === "received"
+              ? `${khataContact.name} paid you`
+              : `You paid ${khataContact.name}`,
+          note: st.note || st.account_name || "",
+          direction: st.direction, // 'received' | 'paid'
+          amount: Number(st.amount || 0),
+        });
+      }
+    });
+
+    return items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }, [khataContact, bills, settlements]);
+
+  const inlineFriendBox = (
+    <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+          Quick Add Friend
+        </span>
+        <button
+          type="button"
+          onClick={() => setInlineFriendOpen(false)}
+          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+        >
+          <X size={14} />
+        </button>
+      </div>
+      <div className="space-y-2">
+        <input
+          type="text"
+          value={inlineFriendName}
+          onChange={(e) => setInlineFriendName(e.target.value)}
+          placeholder="Friend name (e.g. Rahul)"
+          className={`h-9 w-full text-xs ${controlClass}`}
+        />
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={inlineFriendPhone}
+            onChange={(e) => setInlineFriendPhone(e.target.value)}
+            placeholder="Phone (optional)"
+            className={`h-9 flex-1 text-xs ${controlClass}`}
+          />
+          <button
+            type="button"
+            disabled={savingInlineFriend}
+            onClick={handleInlineAddFriend}
+            className="inline-flex h-9 items-center gap-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600"
+          >
+            <Check size={13} />
+            {savingInlineFriend ? "..." : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <AppShell>
-      {/* BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
-          eyebrow="Group Splits & Len-Den Ledger"
-          title="Split Expenses & Udhar"
-          description="Split bills equally, by exact amounts, or percentages with friends — and track direct Udhar, partial settlements, and net balances."
+          eyebrow="Lena-Dena & Group Splits"
+          title="Lena-Dena & Split Expenses"
+          description="Record money given or taken (Lena-Dena), split group bills, view person-wise Khata, and settle up in one tap."
         />
 
         {/* KPI CARDS */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-[26px] border border-emerald-100/80 bg-white/80 p-5 shadow-sm backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               To Receive (Lena Hai)
             </p>
-            <h3 className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400 sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 sm:text-[26px]">
               {formatCurrency(summary.total_to_receive)}
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -463,11 +651,11 @@ export default function Splits() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-rose-100/80 bg-white/80 p-5 shadow-sm backdrop-blur-2xl dark:border-rose-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               To Pay (Dena Hai)
             </p>
-            <h3 className="mt-2 text-2xl font-black text-rose-600 dark:text-rose-400 sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-rose-600 dark:text-rose-400 sm:text-[26px]">
               {formatCurrency(summary.total_to_pay)}
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -475,12 +663,12 @@ export default function Splits() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-cyan-100/80 bg-white/80 p-5 shadow-sm backdrop-blur-2xl dark:border-cyan-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Net Position
             </p>
             <h3
-              className={`mt-2 text-2xl font-black sm:text-3xl ${
+              className={`tabular-nums mt-2 text-2xl font-extrabold sm:text-[26px] ${
                 summary.net_position >= 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-rose-600 dark:text-rose-400"
@@ -490,15 +678,15 @@ export default function Splits() {
               {formatCurrency(Math.abs(summary.net_position))}
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Overall Len-Den balance
+              Overall Lena-Dena balance
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-violet-100/80 bg-white/80 p-5 shadow-sm backdrop-blur-2xl dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Friends &amp; Bills
+              Friends &amp; Entries
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {summary.total_contacts}
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -508,26 +696,30 @@ export default function Splits() {
         </div>
 
         {/* MAIN GRID */}
-        <div className="grid items-start gap-6 xl:grid-cols-[415px_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[415px_minmax(0,1fr)]">
           {/* LEFT: 3-MODE FORM */}
-          <div className="rounded-[30px] border border-emerald-200/40 bg-white/85 p-6 shadow-2xl shadow-emerald-500/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85">
-            {/* MODE TABS */}
-            <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="sf-card p-5 sm:p-6">
+            {/* MODE TABS (LENA-DENA FIRST!) */}
+            <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
               {[
+                { id: "udhar", label: "Lena-Dena", icon: Handshake },
                 { id: "split", label: "Split Bill", icon: Receipt },
-                { id: "udhar", label: "Udhar", icon: Handshake },
-                { id: "contact", label: editingContactId ? "Edit Friend" : "Add Friend", icon: UserPlus },
+                { id: "contact", label: editingContactId ? "Edit Friend" : "Friends", icon: UserPlus },
               ].map((tab) => {
                 const Icon = tab.icon;
+                const active = panelMode === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setPanelMode(tab.id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-                      panelMode === tab.id
-                        ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-sm"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    onClick={() => {
+                      setPanelMode(tab.id);
+                      setInlineFriendOpen(false);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                      active
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-indigo-600 dark:text-white"
+                        : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                     }`}
                   >
                     <Icon size={13} />
@@ -537,147 +729,301 @@ export default function Splits() {
               })}
             </div>
 
-            {/* MODE 1: SPLIT BILL */}
-            {panelMode === "split" && (
-              contacts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/30 p-6 text-center dark:border-emerald-900/40 dark:bg-emerald-950/15">
-                  <Users size={28} className="mx-auto mb-2 text-emerald-600" />
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">
-                    Add a friend first!
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Add friends/contacts before splitting a bill or recording Udhar.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setPanelMode("contact")}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
-                  >
-                    <UserPlus size={14} />
-                    Add Contact Now
-                  </button>
+            {/* MODE 1: DIRECT LENA-DENA (UDHAR) */}
+            {panelMode === "udhar" && (
+              <form onSubmit={handleCreateUdhar} className="space-y-3.5">
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Transaction Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUdharForm((p) => ({ ...p, direction: "they_owe" }))
+                      }
+                      className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                        udharForm.direction === "they_owe"
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <ArrowDownLeft size={14} />
+                        Maine Diye
+                      </span>
+                      <span className="text-[10px] font-medium opacity-80">
+                        Lena Hai (You receive)
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUdharForm((p) => ({ ...p, direction: "i_owe" }))
+                      }
+                      className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                        udharForm.direction === "i_owe"
+                          ? "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-600 dark:bg-rose-950/40 dark:text-rose-300"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1">
+                        <ArrowUpRight size={14} />
+                        Maine Liye
+                      </span>
+                      <span className="text-[10px] font-medium opacity-80">
+                        Dena Hai (You pay)
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <form onSubmit={handleCreateSplitBill} className="space-y-3.5">
+
+                {/* FRIEND SELECTOR + INLINE QUICK ADD */}
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Person / Contact *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setInlineFriendOpen((p) => !p)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      <UserPlus size={12} />
+                      {inlineFriendOpen ? "Close" : "+ New Friend"}
+                    </button>
+                  </div>
+
+                  {inlineFriendOpen || contacts.length === 0 ? (
+                    inlineFriendBox
+                  ) : (
+                    <select
+                      value={udharForm.contactId}
+                      onChange={(e) =>
+                        setUdharForm((p) => ({ ...p, contactId: e.target.value }))
+                      }
+                      className={`${controlClass} w-full`}
+                      required
+                    >
+                      <option value="">Select Friend...</option>
+                      {contacts.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Bill Title
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Amount (₹) *
                     </label>
                     <input
-                      type="text"
-                      value={splitForm.title}
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={udharForm.amount}
                       onChange={(e) =>
-                        setSplitForm((p) => ({ ...p, title: e.target.value }))
+                        setUdharForm((p) => ({ ...p, amount: e.target.value }))
                       }
-                      placeholder="e.g. Goa Trip Dinner, Flat WiFi"
+                      placeholder="500"
+                      className={`${controlClass} w-full tabular-nums font-bold`}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={udharForm.transactionDate}
+                      onChange={(e) =>
+                        setUdharForm((p) => ({
+                          ...p,
+                          transactionDate: e.target.value,
+                        }))
+                      }
                       className={`${controlClass} w-full`}
                       required
                     />
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Total Bill (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        step="0.01"
-                        value={splitForm.totalAmount}
-                        onChange={(e) =>
-                          setSplitForm((p) => ({
-                            ...p,
-                            totalAmount: e.target.value,
-                          }))
-                        }
-                        placeholder="1200"
-                        className={`${controlClass} w-full`}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Date
-                      </label>
-                      <input
-                        type="date"
-                        value={splitForm.transactionDate}
-                        onChange={(e) =>
-                          setSplitForm((p) => ({
-                            ...p,
-                            transactionDate: e.target.value,
-                          }))
-                        }
-                        className={`${controlClass} w-full`}
-                        required
-                      />
-                    </div>
-                  </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Reason / Title <span className="font-normal lowercase text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={udharForm.title}
+                    onChange={(e) =>
+                      setUdharForm((p) => ({ ...p, title: e.target.value }))
+                    }
+                    placeholder="e.g. Lunch, Cab fare, Cash lent"
+                    className={`${controlClass} w-full`}
+                  />
+                </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Paid By
-                      </label>
-                      <select
-                        value={
-                          splitForm.paidBy === "me"
-                            ? "me"
-                            : `contact:${splitForm.paidByContactId}`
-                        }
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === "me") {
-                            setSplitForm((p) => ({
-                              ...p,
-                              paidBy: "me",
-                              paidByContactId: "",
-                            }));
-                          } else {
-                            setSplitForm((p) => ({
-                              ...p,
-                              paidBy: "contact",
-                              paidByContactId: val.replace("contact:", ""),
-                            }));
-                          }
-                        }}
-                        className={`${controlClass} w-full`}
-                      >
-                        <option value="me">Me (You Paid)</option>
-                        {contacts.map((c) => (
-                          <option key={c.id} value={`contact:${c.id}`}>
-                            {c.name} Paid
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Note <span className="font-normal lowercase text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={udharForm.note}
+                    onChange={(e) =>
+                      setUdharForm((p) => ({ ...p, note: e.target.value }))
+                    }
+                    placeholder="Return next week"
+                    className={`${controlClass} w-full`}
+                  />
+                </div>
 
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Split Method
-                      </label>
-                      <select
-                        value={splitForm.splitType}
-                        onChange={(e) =>
-                          setSplitForm((p) => ({ ...p, splitType: e.target.value }))
-                        }
-                        className={`${controlClass} w-full`}
-                      >
-                        <option value="equal">Equal Split</option>
-                        <option value="exact">Exact Amounts (₹)</option>
-                        <option value="percentage">Percentage (%)</option>
-                      </select>
-                    </div>
-                  </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                >
+                  <Handshake size={16} />
+                  <span>{submitting ? "Saving..." : "Save Lena-Dena Entry"}</span>
+                </button>
+              </form>
+            )}
 
-                  {/* PARTICIPANTS */}
+            {/* MODE 2: SPLIT BILL */}
+            {panelMode === "split" && (
+              <form onSubmit={handleCreateSplitBill} className="space-y-3.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Bill Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={splitForm.title}
+                    onChange={(e) =>
+                      setSplitForm((p) => ({ ...p, title: e.target.value }))
+                    }
+                    placeholder="e.g. Goa Trip Dinner, Flat WiFi"
+                    className={`${controlClass} w-full`}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Split With
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Total Bill (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={splitForm.totalAmount}
+                      onChange={(e) =>
+                        setSplitForm((p) => ({
+                          ...p,
+                          totalAmount: e.target.value,
+                        }))
+                      }
+                      placeholder="1200"
+                      className={`${controlClass} w-full tabular-nums font-bold`}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={splitForm.transactionDate}
+                      onChange={(e) =>
+                        setSplitForm((p) => ({
+                          ...p,
+                          transactionDate: e.target.value,
+                        }))
+                      }
+                      className={`${controlClass} w-full`}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Paid By
+                    </label>
+                    <select
+                      value={
+                        splitForm.paidBy === "me"
+                          ? "me"
+                          : `contact:${splitForm.paidByContactId}`
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "me") {
+                          setSplitForm((p) => ({
+                            ...p,
+                            paidBy: "me",
+                            paidByContactId: "",
+                          }));
+                        } else {
+                          setSplitForm((p) => ({
+                            ...p,
+                            paidBy: "contact",
+                            paidByContactId: val.replace("contact:", ""),
+                          }));
+                        }
+                      }}
+                      className={`${controlClass} w-full`}
+                    >
+                      <option value="me">Me (You Paid)</option>
+                      {contacts.map((c) => (
+                        <option key={c.id} value={`contact:${c.id}`}>
+                          {c.name} Paid
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Split Method
+                    </label>
+                    <select
+                      value={splitForm.splitType}
+                      onChange={(e) =>
+                        setSplitForm((p) => ({ ...p, splitType: e.target.value }))
+                      }
+                      className={`${controlClass} w-full`}
+                    >
+                      <option value="equal">Equal Split</option>
+                      <option value="exact">Exact Amounts (₹)</option>
+                      <option value="percentage">Percentage (%)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* PARTICIPANTS + INLINE ADD */}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Split With
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setInlineFriendOpen((p) => !p)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                      >
+                        <UserPlus size={11} />
+                        + Add Friend
+                      </button>
+                      <label className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
                         <input
                           type="checkbox"
                           checked={splitForm.includeMe}
@@ -687,12 +1033,18 @@ export default function Splits() {
                               includeMe: e.target.checked,
                             }))
                           }
-                          className="h-3.5 w-3.5 accent-emerald-600"
+                          className="h-3.5 w-3.5 accent-indigo-600"
                         />
-                        Include Me
+                        Me
                       </label>
                     </div>
+                  </div>
 
+                  {(inlineFriendOpen || contacts.length === 0) && (
+                    <div className="mb-2.5">{inlineFriendBox}</div>
+                  )}
+
+                  {contacts.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {contacts.map((c) => {
                         const selected = splitForm.participantIds.includes(c.id);
@@ -703,7 +1055,7 @@ export default function Splits() {
                             onClick={() => toggleParticipant(c.id)}
                             className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                               selected
-                                ? "bg-emerald-600 text-white shadow-sm"
+                                ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
                                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                             }`}
                           >
@@ -712,287 +1064,134 @@ export default function Splits() {
                         );
                       })}
                     </div>
-                  </div>
+                  )}
+                </div>
 
-                  {/* EXACT / PERCENTAGE SHARE INPUTS */}
-                  {splitForm.splitType !== "equal" &&
-                    (splitForm.participantIds.length > 0 || splitForm.includeMe) && (
-                      <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
-                        {splitForm.includeMe && (
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-bold text-slate-700 dark:text-slate-300">
-                              My Share ({splitForm.splitType === "percentage" ? "%" : "₹"})
+                {/* EXACT / PERCENTAGE SHARE INPUTS */}
+                {splitForm.splitType !== "equal" &&
+                  (splitForm.participantIds.length > 0 || splitForm.includeMe) && (
+                    <div className="sf-subcard space-y-2 p-3">
+                      {splitForm.includeMe && (
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-slate-700 dark:text-slate-300">
+                            My Share ({splitForm.splitType === "percentage" ? "%" : "₹"})
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={splitForm.myValue}
+                            onChange={(e) =>
+                              setSplitForm((p) => ({ ...p, myValue: e.target.value }))
+                            }
+                            className="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-right text-xs font-bold dark:border-slate-700 dark:bg-slate-900"
+                            placeholder="0"
+                          />
+                        </div>
+                      )}
+                      {splitForm.participantIds.map((cid) => {
+                        const c = contacts.find((item) => item.id === cid);
+                        return (
+                          <div
+                            key={cid}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              {c?.name} ({splitForm.splitType === "percentage" ? "%" : "₹"})
                             </span>
                             <input
                               type="number"
                               min="0"
                               step="0.01"
-                              value={splitForm.myValue}
+                              value={splitForm.customValues[cid] || ""}
                               onChange={(e) =>
-                                setSplitForm((p) => ({ ...p, myValue: e.target.value }))
+                                setSplitForm((p) => ({
+                                  ...p,
+                                  customValues: {
+                                    ...p.customValues,
+                                    [cid]: e.target.value,
+                                  },
+                                }))
                               }
                               className="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-right text-xs font-bold dark:border-slate-700 dark:bg-slate-900"
                               placeholder="0"
                             />
                           </div>
-                        )}
-                        {splitForm.participantIds.map((cid) => {
-                          const c = contacts.find((item) => item.id === cid);
-                          return (
-                            <div
-                              key={cid}
-                              className="flex items-center justify-between gap-2 text-xs"
-                            >
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                {c?.name} ({splitForm.splitType === "percentage" ? "%" : "₹"})
-                              </span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={splitForm.customValues[cid] || ""}
-                                onChange={(e) =>
-                                  setSplitForm((p) => ({
-                                    ...p,
-                                    customValues: {
-                                      ...p.customValues,
-                                      [cid]: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="h-8 w-28 rounded-lg border border-slate-200 bg-white px-2 text-right text-xs font-bold dark:border-slate-700 dark:bg-slate-900"
-                                placeholder="0"
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                  {/* EQUAL PREVIEW */}
-                  {splitForm.splitType === "equal" && equalPerPerson > 0 && (
-                    <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/25 dark:text-emerald-300">
-                      Split across {equalHeadcount} people:{" "}
-                      <strong>{formatCurrency(equalPerPerson)}</strong> per person
+                        );
+                      })}
                     </div>
                   )}
 
-                  {/* LOG MY SHARE TO EXPENSES */}
-                  <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50">
-                    <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <span>Also log my share to Personal Expenses</span>
-                      <input
-                        type="checkbox"
-                        checked={splitForm.logMyShareToExpenses}
-                        onChange={(e) =>
-                          setSplitForm((p) => ({
-                            ...p,
-                            logMyShareToExpenses: e.target.checked,
-                          }))
-                        }
-                        className="h-4 w-4 accent-emerald-600"
-                      />
-                    </label>
+                {/* EQUAL PREVIEW */}
+                {splitForm.splitType === "equal" && equalPerPerson > 0 && (
+                  <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-800 dark:border-indigo-900/40 dark:bg-indigo-950/25 dark:text-indigo-300">
+                    Split across {equalHeadcount} people:{" "}
+                    <strong className="tabular-nums">{formatCurrency(equalPerPerson)}</strong> per person
+                  </div>
+                )}
 
-                    {splitForm.logMyShareToExpenses && (
-                      <div className="grid grid-cols-2 gap-2 pt-1">
+                {/* LOG MY SHARE TO EXPENSES */}
+                <div className="sf-subcard space-y-2 p-3">
+                  <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <span>Also log my share to Personal Expenses</span>
+                    <input
+                      type="checkbox"
+                      checked={splitForm.logMyShareToExpenses}
+                      onChange={(e) =>
+                        setSplitForm((p) => ({
+                          ...p,
+                          logMyShareToExpenses: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-indigo-600"
+                    />
+                  </label>
+
+                  {splitForm.logMyShareToExpenses && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <select
+                        value={splitForm.categoryId}
+                        onChange={(e) =>
+                          setSplitForm((p) => ({ ...p, categoryId: e.target.value }))
+                        }
+                        className={`${controlClass} h-9 text-xs`}
+                      >
+                        <option value="">Category</option>
+                        {categories.map((cat) => (
+                          <option key={cat.id} value={String(cat.id)}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                      {accounts.length > 0 && (
                         <select
-                          value={splitForm.categoryId}
+                          value={splitForm.accountId}
                           onChange={(e) =>
-                            setSplitForm((p) => ({ ...p, categoryId: e.target.value }))
+                            setSplitForm((p) => ({ ...p, accountId: e.target.value }))
                           }
                           className={`${controlClass} h-9 text-xs`}
                         >
-                          <option value="">Category</option>
-                          {categories.map((cat) => (
-                            <option key={cat.id} value={String(cat.id)}>
-                              {cat.name}
+                          <option value="">Wallet</option>
+                          {accounts.map((acc) => (
+                            <option key={acc.id} value={String(acc.id)}>
+                              {acc.name}
                             </option>
                           ))}
                         </select>
-                        {accounts.length > 0 && (
-                          <select
-                            value={splitForm.accountId}
-                            onChange={(e) =>
-                              setSplitForm((p) => ({ ...p, accountId: e.target.value }))
-                            }
-                            className={`${controlClass} h-9 text-xs`}
-                          >
-                            <option value="">Wallet</option>
-                            {accounts.map((acc) => (
-                              <option key={acc.id} value={String(acc.id)}>
-                                {acc.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 hover:scale-[1.01] disabled:opacity-60"
-                  >
-                    <Plus size={17} />
-                    <span>{submitting ? "Saving..." : "Record Split Bill"}</span>
-                  </button>
-                </form>
-              )
-            )}
-
-            {/* MODE 2: DIRECT UDHAR */}
-            {panelMode === "udhar" && (
-              contacts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/30 p-6 text-center dark:border-emerald-900/40 dark:bg-emerald-950/15">
-                  <Handshake size={28} className="mx-auto mb-2 text-emerald-600" />
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">
-                    Add a friend first!
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setPanelMode("contact")}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
-                  >
-                    <UserPlus size={14} />
-                    Add Contact Now
-                  </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <form onSubmit={handleCreateUdhar} className="space-y-3.5">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Udhar Type (Len-Den)
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setUdharForm((p) => ({ ...p, direction: "they_owe" }))
-                        }
-                        className={`rounded-xl border py-2.5 text-xs font-bold transition ${
-                          udharForm.direction === "they_owe"
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        I Gave (Lena Hai)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setUdharForm((p) => ({ ...p, direction: "i_owe" }))
-                        }
-                        className={`rounded-xl border py-2.5 text-xs font-bold transition ${
-                          udharForm.direction === "i_owe"
-                            ? "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-600 dark:bg-rose-950/40 dark:text-rose-300"
-                            : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                        }`}
-                      >
-                        I Took (Dena Hai)
-                      </button>
-                    </div>
-                  </div>
 
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Person / Contact
-                    </label>
-                    <select
-                      value={udharForm.contactId}
-                      onChange={(e) =>
-                        setUdharForm((p) => ({ ...p, contactId: e.target.value }))
-                      }
-                      className={`${controlClass} w-full`}
-                      required
-                    >
-                      <option value="">Select Contact...</option>
-                      {contacts.map((c) => (
-                        <option key={c.id} value={String(c.id)}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Amount (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        step="0.01"
-                        value={udharForm.amount}
-                        onChange={(e) =>
-                          setUdharForm((p) => ({ ...p, amount: e.target.value }))
-                        }
-                        placeholder="2000"
-                        className={`${controlClass} w-full`}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Date
-                      </label>
-                      <input
-                        type="date"
-                        value={udharForm.transactionDate}
-                        onChange={(e) =>
-                          setUdharForm((p) => ({
-                            ...p,
-                            transactionDate: e.target.value,
-                          }))
-                        }
-                        className={`${controlClass} w-full`}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Reason / Title
-                    </label>
-                    <input
-                      type="text"
-                      value={udharForm.title}
-                      onChange={(e) =>
-                        setUdharForm((p) => ({ ...p, title: e.target.value }))
-                      }
-                      placeholder="e.g. Emergency cash lent / Bike repair"
-                      className={`${controlClass} w-full`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Note (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={udharForm.note}
-                      onChange={(e) =>
-                        setUdharForm((p) => ({ ...p, note: e.target.value }))
-                      }
-                      placeholder="Promised return next week"
-                      className={`${controlClass} w-full`}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 hover:scale-[1.01] disabled:opacity-60"
-                  >
-                    <Handshake size={17} />
-                    <span>{submitting ? "Saving..." : "Record Udhar Entry"}</span>
-                  </button>
-                </form>
-              )
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                >
+                  <Plus size={16} />
+                  <span>{submitting ? "Saving..." : "Record Split Bill"}</span>
+                </button>
+              </form>
             )}
 
             {/* MODE 3: ADD / EDIT CONTACT */}
@@ -1015,7 +1214,7 @@ export default function Splits() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     Name *
                   </label>
                   <input
@@ -1032,7 +1231,7 @@ export default function Splits() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Phone (Opt)
                     </label>
                     <input
@@ -1046,7 +1245,7 @@ export default function Splits() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       Email (Opt)
                     </label>
                     <input
@@ -1062,7 +1261,7 @@ export default function Splits() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     Note (Opt)
                   </label>
                   <input
@@ -1079,7 +1278,7 @@ export default function Splits() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 hover:scale-[1.01] disabled:opacity-60"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
                 >
                   <UserPlus size={16} />
                   <span>
@@ -1095,22 +1294,20 @@ export default function Splits() {
           </div>
 
           {/* RIGHT: CONTACTS BALANCES & ACTIVITY LEDGER */}
-          <div className="space-y-6">
+          <div className="space-y-5">
             {loading ? (
-              <div className="rounded-[30px] border border-emerald-100/70 bg-white/75 p-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-                <PanelSkeleton rows={6} />
-              </div>
+              <PanelSkeleton rows={6} />
             ) : (
               <>
                 {/* PEOPLE BALANCES */}
-                <section className="rounded-[30px] border border-emerald-100/70 bg-white/85 p-5 shadow-sm backdrop-blur-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900/85">
+                <section className="sf-card p-5 sm:p-6">
                   <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                         People &amp; Balances ({filteredContacts.length})
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Settle full or partial balances anytime
+                        Open a friend&apos;s Khata or settle balances in one tap
                       </p>
                     </div>
 
@@ -1143,8 +1340,8 @@ export default function Splits() {
                   </div>
 
                   {filteredContacts.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800">
-                      No contacts match this view. Add a friend to begin splitting bills or tracking Udhar!
+                    <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800">
+                      No contacts match this view. Add a friend on the left to start tracking Lena-Dena!
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -1152,21 +1349,31 @@ export default function Splits() {
                         const isSettling = settleContactId === contact.id;
                         const isPositive = contact.net_balance > 0;
                         const isNegative = contact.net_balance < 0;
+                        const isQuickSettling = quickSettlingId === contact.id;
 
                         return (
                           <div
                             key={contact.id}
-                            className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 dark:border-slate-800 dark:bg-slate-900/70"
+                            className="sf-subcard p-4 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
                           >
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-sm font-black text-white">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setKhataContact(contact)}
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-sm font-extrabold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-300"
+                                  title="Open personal Khata"
+                                >
                                   {contact.name.charAt(0).toUpperCase()}
-                                </div>
+                                </button>
                                 <div className="min-w-0">
-                                  <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                                  <button
+                                    type="button"
+                                    onClick={() => setKhataContact(contact)}
+                                    className="truncate text-left text-sm font-bold text-slate-900 hover:text-indigo-700 hover:underline dark:text-white dark:hover:text-indigo-300"
+                                  >
                                     {contact.name}
-                                  </h3>
+                                  </button>
                                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                                     {contact.phone && (
                                       <span className="inline-flex items-center gap-1">
@@ -1177,20 +1384,20 @@ export default function Splits() {
                                     {contact.note && <span>• {contact.note}</span>}
                                   </div>
                                   {(contact.they_owe_total > 0 || contact.i_owe_total > 0) && (
-                                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-semibold">
-                                      <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                                      <span className="tabular-nums rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                                         Lena: {formatCurrency(contact.they_owe_total)}
                                       </span>
-                                      <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                                      <span className="tabular-nums rounded-md bg-rose-50 px-1.5 py-0.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
                                         Dena: {formatCurrency(contact.i_owe_total)}
                                       </span>
                                       {(contact.received_total > 0 || contact.paid_total > 0) && (
-                                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        <span className="tabular-nums rounded-md bg-slate-200/70 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                           Settled: {formatCurrency(contact.received_total + contact.paid_total)}
                                         </span>
                                       )}
                                       {contact.last_reminded_at && (
-                                        <span className="rounded-md bg-cyan-50 px-1.5 py-0.5 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300">
+                                        <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
                                           Reminded {formatDate(contact.last_reminded_at)}
                                         </span>
                                       )}
@@ -1203,55 +1410,83 @@ export default function Splits() {
                                 <div className="text-left sm:text-right">
                                   {isPositive ? (
                                     <>
-                                      <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                                      <p className="tabular-nums text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
                                         +{formatCurrency(contact.net_balance)}
                                       </p>
                                       <p className="text-[10px] font-bold uppercase text-emerald-600">
-                                        Owes You
+                                        Lena Hai
                                       </p>
                                     </>
                                   ) : isNegative ? (
                                     <>
-                                      <p className="text-sm font-black text-rose-600 dark:text-rose-400">
+                                      <p className="tabular-nums text-sm font-extrabold text-rose-600 dark:text-rose-400">
                                         -{formatCurrency(Math.abs(contact.net_balance))}
                                       </p>
                                       <p className="text-[10px] font-bold uppercase text-rose-600">
-                                        You Owe
+                                        Dena Hai
                                       </p>
                                     </>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                       <CheckCircle2 size={11} />
                                       Settled
                                     </span>
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setKhataContact(contact)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                    title="View full Khata history"
+                                  >
+                                    <BookOpen size={12} />
+                                    Khata
+                                  </button>
+
                                   {isPositive && (
                                     <button
                                       type="button"
                                       onClick={() => setRemindContact(contact)}
-                                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                                       title="Send WhatsApp & UPI reminder"
                                     >
-                                      <MessageCircle size={13} />
+                                      <MessageCircle size={12} />
                                       Remind
                                     </button>
                                   )}
+
                                   {contact.net_balance !== 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openSettlePanel(contact)}
-                                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                                    >
-                                      Settle Up
-                                    </button>
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isQuickSettling}
+                                        onClick={() => handleQuickFullSettle(contact)}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                                        title="Settle entire pending balance in one tap"
+                                      >
+                                        <Check size={12} />
+                                        {isQuickSettling
+                                          ? "..."
+                                          : isPositive
+                                            ? "Got Full"
+                                            : "Paid Full"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => openSettlePanel(contact)}
+                                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                      >
+                                        Partial
+                                      </button>
+                                    </>
                                   )}
+
                                   <button
                                     type="button"
                                     onClick={() => startEditContact(contact)}
-                                    className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                                     title="Edit contact"
                                   >
                                     <Pencil size={13} />
@@ -1259,7 +1494,7 @@ export default function Splits() {
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteContact(contact)}
-                                    className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-400"
+                                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-400"
                                     title="Delete contact"
                                   >
                                     <Trash2 size={13} />
@@ -1268,11 +1503,11 @@ export default function Splits() {
                               </div>
                             </div>
 
-                            {/* INLINE SETTLEMENT PANEL */}
+                            {/* INLINE PARTIAL SETTLEMENT PANEL */}
                             {isSettling && (
                               <form
                                 onSubmit={(e) => handleSaveSettlement(e, contact.id)}
-                                className="mt-3 grid gap-2.5 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-emerald-900/40 dark:bg-emerald-950/20"
+                                className="mt-3 grid gap-2.5 rounded-xl border border-indigo-200/70 bg-indigo-50/40 p-3 sm:grid-cols-2 lg:grid-cols-5 dark:border-indigo-900/40 dark:bg-indigo-950/20"
                               >
                                 <select
                                   value={settleForm.direction}
@@ -1299,7 +1534,7 @@ export default function Splits() {
                                     }))
                                   }
                                   placeholder="Amount"
-                                  className={`${controlClass} h-9 text-xs`}
+                                  className={`${controlClass} h-9 text-xs tabular-nums`}
                                   required
                                 />
                                 <input
@@ -1350,7 +1585,7 @@ export default function Splits() {
                                   <button
                                     type="submit"
                                     disabled={savingSettlement}
-                                    className="flex-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"
+                                    className="flex-1 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
                                   >
                                     {savingSettlement ? "Saving..." : "Record"}
                                   </button>
@@ -1372,13 +1607,13 @@ export default function Splits() {
                 </section>
 
                 {/* ACTIVITY LEDGER */}
-                <section className="rounded-[30px] border border-emerald-100/70 bg-white/85 p-5 shadow-sm backdrop-blur-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900/85">
+                <section className="sf-card p-5 sm:p-6">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                       Split &amp; Settlement Ledger
                     </h2>
 
-                    <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-slate-100/70 p-1 dark:border-slate-800 dark:bg-slate-950/60">
+                    <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
                       <button
                         type="button"
                         onClick={() => setLedgerTab("bills")}
@@ -1414,7 +1649,7 @@ export default function Splits() {
                         {bills.map((bill) => (
                           <div
                             key={bill.id}
-                            className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 text-xs dark:border-slate-800 dark:bg-slate-900/70"
+                            className="sf-subcard p-4 text-xs"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div>
@@ -1422,7 +1657,7 @@ export default function Splits() {
                                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                                     {bill.title}
                                   </h4>
-                                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
+                                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
                                     {bill.split_type}
                                   </span>
                                   <span className="text-slate-400">
@@ -1443,7 +1678,7 @@ export default function Splits() {
                                   {(bill.shares || []).map((s) => (
                                     <span
                                       key={s.id}
-                                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
+                                      className={`tabular-nums inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
                                         s.direction === "they_owe"
                                           ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                                           : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
@@ -1462,8 +1697,8 @@ export default function Splits() {
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-sm font-black text-slate-900 dark:text-white">
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="tabular-nums text-sm font-extrabold text-slate-900 dark:text-white">
                                   {formatCurrency(bill.total_amount)}
                                 </span>
                                 <button
@@ -1488,7 +1723,7 @@ export default function Splits() {
                       {settlements.map((st) => (
                         <div
                           key={st.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/70"
+                          className="sf-subcard flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
                         >
                           <div>
                             <p className="font-bold text-slate-900 dark:text-white">
@@ -1504,10 +1739,10 @@ export default function Splits() {
                           </div>
                           <div className="flex items-center gap-2">
                             <span
-                              className={`text-sm font-black ${
+                              className={`tabular-nums text-sm font-extrabold ${
                                 st.direction === "received"
                                   ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-cyan-600 dark:text-cyan-400"
+                                  : "text-indigo-600 dark:text-indigo-400"
                               }`}
                             >
                               {formatCurrency(st.amount)}
@@ -1530,6 +1765,120 @@ export default function Splits() {
           </div>
         </div>
       </div>
+
+      {/* PERSONAL KHATA MODAL */}
+      {khataContact && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm"
+            onClick={() => setKhataContact(null)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${khataContact.name} Khata`}
+            className="relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0f1623]"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-sm font-extrabold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                  {khataContact.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    {khataContact.name} — Khata
+                  </h3>
+                  <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                    {khataContact.net_balance > 0
+                      ? `Lena Hai: +${formatCurrency(khataContact.net_balance)}`
+                      : khataContact.net_balance < 0
+                        ? `Dena Hai: -${formatCurrency(Math.abs(khataContact.net_balance))}`
+                        : "All Settled"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKhataContact(null)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+              {khataEntries.length === 0 ? (
+                <p className="py-10 text-center text-xs text-slate-500">
+                  No Lena-Dena history with {khataContact.name} yet.
+                </p>
+              ) : (
+                khataEntries.map((item) => (
+                  <div
+                    key={item.id}
+                    className="sf-subcard flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900 dark:text-white">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {formatDate(item.date)}
+                        {item.note ? ` • ${item.note}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`tabular-nums shrink-0 font-extrabold ${
+                        item.kind === "bill"
+                          ? item.direction === "they_owe"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                          : "text-indigo-600 dark:text-indigo-400"
+                      }`}
+                    >
+                      {item.kind === "bill"
+                        ? item.direction === "they_owe"
+                          ? `+${formatCurrency(item.amount)}`
+                          : `-${formatCurrency(item.amount)}`
+                        : `Settled ${formatCurrency(item.amount)}`}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {khataContact.net_balance !== 0 && (
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 px-5 py-3.5 dark:border-slate-800">
+                {khataContact.net_balance > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = khataContact;
+                      setKhataContact(null);
+                      setRemindContact(target);
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  >
+                    <MessageCircle size={14} />
+                    Remind on WhatsApp
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={quickSettlingId === khataContact.id}
+                  onClick={() => handleQuickFullSettle(khataContact)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                >
+                  <Check size={14} />
+                  {khataContact.net_balance > 0
+                    ? `Mark Got ${formatCurrency(khataContact.net_balance)}`
+                    : `Mark Paid ${formatCurrency(Math.abs(khataContact.net_balance))}`}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {remindContact && (
         <SplitReminderModal

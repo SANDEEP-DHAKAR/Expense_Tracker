@@ -298,13 +298,7 @@ export default function Accounts() {
 
   return (
     <AppShell>
-      {/* AMBIENT GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Payment Methods & Balances"
           title="Wallets & Accounts"
@@ -315,7 +309,7 @@ export default function Accounts() {
                 type="button"
                 onClick={handleSeedStarters}
                 disabled={seeding}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 text-xs font-bold text-white shadow-md shadow-cyan-500/20 hover:opacity-95 disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
               >
                 <Sparkles size={15} />
                 <span>
@@ -328,11 +322,11 @@ export default function Accounts() {
 
         {/* KPI SUMMARY CARDS */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-[26px] border border-emerald-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Total Liquid Balance
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.total_liquid_balance)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -340,11 +334,11 @@ export default function Accounts() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-rose-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(244,63,94,0.08)] backdrop-blur-2xl dark:border-rose-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Credit Card Due
             </p>
-            <h3 className="mt-2 text-2xl font-black text-rose-600 dark:text-rose-400 sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-rose-600 dark:text-rose-400 sm:text-[26px]">
               {formatCurrency(summary.total_credit_due)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -352,11 +346,11 @@ export default function Accounts() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-cyan-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(6,182,212,0.08)] backdrop-blur-2xl dark:border-cyan-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Net Wallet Position
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.net_worth_across_accounts)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -364,33 +358,33 @@ export default function Accounts() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-violet-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(139,92,246,0.08)] backdrop-blur-2xl dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Active Wallets
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {summary.count}
             </h3>
-            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="tabular-nums mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
               This month spend: {formatCurrency(summary.monthly_account_spend)}
             </p>
           </div>
         </div>
 
         {/* MAIN GRID: FORM + ACCOUNTS CARDS */}
-        <div className="grid items-start gap-6 xl:grid-cols-[390px_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
           {/* ADD / EDIT ACCOUNT FORM */}
           <form
             onSubmit={handleSaveAccount}
-            className="relative overflow-hidden rounded-[30px] border border-cyan-200/40 bg-white/85 p-6 shadow-2xl shadow-cyan-500/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85"
+            className="sf-card p-5 sm:p-6"
           >
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-cyan-200/60 bg-cyan-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:border-cyan-900/30 dark:bg-cyan-950/30 dark:text-cyan-300">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                   <WalletCards size={12} />
                   {editingId ? "Edit Wallet" : "Add Wallet"}
                 </div>
-                <h2 className="mt-3 text-xl font-bold text-slate-900 dark:text-white">
+                <h2 className="mt-2.5 text-xl font-bold text-slate-900 dark:text-white">
                   {editingId ? "Update Account" : "New Payment Account"}
                 </h2>
               </div>

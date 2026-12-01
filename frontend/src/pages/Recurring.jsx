@@ -367,13 +367,7 @@ export default function Recurring() {
 
   return (
     <AppShell>
-      {/* BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Automated Bills & Subscriptions"
           title="Recurring Expenses"
@@ -383,7 +377,7 @@ export default function Recurring() {
               type="button"
               onClick={handleSyncDue}
               disabled={syncing}
-              className={`${secondaryButtonClass} border-violet-200/80 text-violet-700 hover:bg-violet-50 dark:border-violet-900/40 dark:text-violet-300 dark:hover:bg-violet-950/30`}
+              className={secondaryButtonClass}
             >
               <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />
               <span>{syncing ? "Syncing..." : "Process Due Now"}</span>
@@ -393,11 +387,11 @@ export default function Recurring() {
 
         {/* KPI SUMMARY CARDS */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-[26px] border border-violet-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(139,92,246,0.08)] backdrop-blur-2xl dark:border-violet-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Monthly Commitment
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.monthly_commitment)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -405,11 +399,11 @@ export default function Recurring() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-cyan-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(6,182,212,0.08)] backdrop-blur-2xl dark:border-cyan-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Yearly Projection
             </p>
-            <h3 className="mt-2 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+            <h3 className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-[26px]">
               {formatCurrency(summary.yearly_projection)}
             </h3>
             <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -417,7 +411,7 @@ export default function Recurring() {
             </p>
           </div>
 
-          <div className="rounded-[26px] border border-emerald-100/80 bg-white/80 p-5 shadow-[0_12px_36px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/80">
+          <div className="sf-card p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Active Schedules
             </p>

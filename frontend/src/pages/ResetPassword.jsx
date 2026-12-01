@@ -84,26 +84,25 @@ export default function ResetPassword() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#04130d] px-4 py-10 text-white">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080c14] px-4 py-10 text-white">
       {/* Background Glow */}
       <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute left-[-100px] top-[-100px] h-72 w-72 rounded-full bg-green-500/20 blur-3xl" />
-        <div className="absolute bottom-[-120px] right-[-120px] h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="absolute left-[-100px] top-[-100px] h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl" />
+        <div className="absolute bottom-[-120px] right-[-120px] h-72 w-72 rounded-full bg-sky-500/12 blur-3xl" />
       </div>
 
       {/* Grid Effect */}
       <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:40px_40px]" />
 
       {/* Card */}
-      <section className="relative z-10 w-full max-w-md overflow-hidden rounded-[32px] border border-white/10 bg-white/5 p-8 shadow-[0_20px_80px_rgba(0,0,0,0.6)] backdrop-blur-2xl">
+      <section className="card-glass-luxury relative z-10 w-full max-w-md overflow-hidden rounded-[28px] p-8">
         {/* Logo */}
         <div className="mb-6 flex justify-center">
-          <div className="relative">
-            <div className="absolute inset-0 rounded-full bg-green-500/20 blur-2xl" />
+          <div className="relative h-20 w-20 overflow-hidden rounded-2xl border border-white/10 shadow-xl shadow-indigo-500/20">
             <img
               src="/Expense-frontend-logo.png"
               alt="Expense Tracker Logo"
-              className="relative h-24 w-24 object-contain drop-shadow-[0_10px_30px_rgba(34,197,94,0.45)]"
+              className="h-full w-full object-cover"
             />
           </div>
         </div>
@@ -120,7 +119,7 @@ export default function ResetPassword() {
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-green-400 to-emerald-500 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02]"
+              className="btn-indigo-glow mt-6 inline-flex h-11 w-full items-center justify-center rounded-2xl text-sm font-semibold text-white"
             >
               Go to Sign In Now
             </button>
@@ -129,7 +128,7 @@ export default function ResetPassword() {
           <>
             {/* Heading */}
             <div className="text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/10 px-4 py-1.5 text-xs font-medium tracking-wide text-green-300">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-4 py-1.5 text-xs font-medium tracking-wide text-indigo-300">
                 <ShieldCheck size={14} />
                 Set New Password
               </div>
@@ -155,7 +154,7 @@ export default function ResetPassword() {
                     placeholder="At least 8 characters"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-green-400 focus:bg-white/10 focus:ring-4 focus:ring-green-500/20"
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white/10 focus:ring-4 focus:ring-indigo-500/20"
                     autoComplete="new-password"
                   />
                   <button
@@ -180,7 +179,7 @@ export default function ResetPassword() {
                     placeholder="Re-enter your new password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-green-400 focus:bg-white/10 focus:ring-4 focus:ring-green-500/20"
+                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none transition-all duration-300 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white/10 focus:ring-4 focus:ring-indigo-500/20"
                     autoComplete="new-password"
                   />
                   <button
@@ -197,7 +196,7 @@ export default function ResetPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="relative inline-flex h-12 w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-r from-green-400 via-emerald-500 to-green-600 text-sm font-semibold text-white shadow-lg shadow-green-900/30 transition-all duration-300 hover:scale-[1.02] hover:shadow-green-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-indigo-glow relative inline-flex h-12 w-full items-center justify-center overflow-hidden rounded-2xl text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span className="relative z-10">
                   {loading ? "Updating Password..." : "Update Password"}

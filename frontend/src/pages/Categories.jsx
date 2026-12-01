@@ -175,58 +175,47 @@ export default function Categories() {
 
   return (
     <AppShell>
-      {/* PREMIUM BACKGROUND GLOWS */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-green-400/10 blur-3xl" />
-        <div className="absolute left-1/2 top-1/3 h-[240px] w-[240px] -translate-x-1/2 rounded-full bg-lime-400/5 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         {/* HEADER */}
         <PageHeader
           eyebrow="Organization"
           title="Categories"
-          description="Manage, search, and organize your spending categories with a clean and professional experience."
+          description="Manage, search, and organize your spending categories clearly."
         />
 
         {/* CONTENT GRID */}
-        <div className="grid items-start gap-6 xl:grid-cols-[380px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
           {/* ADD CATEGORY CARD (LEFT) */}
           <form
             onSubmit={handleAddCategory}
-            className="group relative overflow-hidden rounded-[30px] border border-emerald-200/40 bg-white/80 p-6 shadow-2xl shadow-emerald-500/5 backdrop-blur-xl transition-all duration-500 hover:shadow-emerald-500/10 dark:border-slate-800 dark:bg-slate-900/80"
+            className="sf-card p-5 sm:p-6"
           >
-            {/* Background Glows */}
-            <div className="absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl" />
-            <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-lime-400/10 blur-3xl" />
-
             {/* Header */}
-            <div className="relative z-10 mb-6 flex items-start justify-between gap-4">
+            <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/50 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/30 dark:text-emerald-300">
-                  <Sparkles size={12} />
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <Sparkles size={11} />
                   New Group
                 </div>
 
-                <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <h2 className="mt-2.5 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                   Add Category
                 </h2>
 
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Create spending groups easily
                 </p>
               </div>
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-lg shadow-emerald-500/30">
-                <FolderPlus size={22} />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-indigo-600">
+                <FolderPlus size={20} />
               </div>
             </div>
 
             {/* Form Fields */}
-            <div className="relative z-10 space-y-4">
+            <div className="space-y-4">
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Category Name
                 </label>
                 <input
@@ -234,16 +223,16 @@ export default function Categories() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Groceries, Entertainment, Fuel..."
-                  className={`h-12 w-full rounded-2xl border-emerald-200/70 bg-white/90 px-4 text-sm shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 ${controlClass}`}
+                  className={`h-11 w-full ${controlClass}`}
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-500 to-emerald-600 px-5 text-sm font-bold text-white shadow-xl shadow-emerald-500/20 transition-all duration-300 hover:scale-[1.01] hover:shadow-emerald-500/30 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
               >
-                <Plus size={18} />
+                <Plus size={16} />
                 {loading ? "Adding Category..." : "Add Category"}
               </button>
             </div>
@@ -252,31 +241,29 @@ export default function Categories() {
           {/* CATEGORIES TABLE & CARD (RIGHT) */}
           <div className="min-w-0">
             {initialLoading ? (
-              <div className="overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/70 p-6 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-950/70">
-                <PanelSkeleton rows={8} />
-              </div>
+              <PanelSkeleton rows={8} />
             ) : (
-              <section className="overflow-hidden rounded-[30px] border border-emerald-100/70 bg-white/80 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-950/70">
+              <section className="sf-card overflow-hidden">
                 {/* Header */}
-                <div className="border-b border-emerald-100/60 bg-gradient-to-r from-emerald-50/80 via-emerald-50/40 to-transparent p-5 sm:p-6 dark:border-emerald-900/20 dark:from-emerald-950/20">
+                <div className="border-b border-slate-200/80 bg-slate-50/60 p-5 dark:border-slate-800 dark:bg-slate-900/40 sm:p-6">
                   <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                     {/* Title */}
-                    <div className="flex items-center gap-3.5">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white shadow-lg shadow-emerald-500/30">
-                        <Layers3 size={24} />
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-indigo-600">
+                        <Layers3 size={20} />
                       </div>
 
                       <div>
-                        <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                        <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
                           Category List
                         </h2>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {filteredCategories.length}{" "}
                           {filteredCategories.length === 1
                             ? "category"
                             : "categories"}
                           {" • "}
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-400">
                             {totalTransactions} total transactions
                           </span>
                         </p>
@@ -287,15 +274,15 @@ export default function Categories() {
                     <div className="flex items-center gap-2.5">
                       <div className="relative min-w-[170px] flex-1 sm:w-64 sm:flex-none">
                         <Search
-                          size={16}
-                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500"
+                          size={15}
+                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                         />
                         <input
                           type="text"
                           value={search}
                           placeholder="Search categories..."
                           onChange={(e) => setSearch(e.target.value)}
-                          className={`h-10 w-full rounded-2xl border-emerald-200/70 bg-white/90 pl-9 pr-3 text-xs shadow-sm backdrop-blur dark:border-emerald-900/30 dark:bg-slate-900/80 sm:text-sm ${controlClass}`}
+                          className={`h-10 w-full pl-9 ${controlClass}`}
                         />
                       </div>
 

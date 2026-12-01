@@ -128,13 +128,7 @@ export default function Insights() {
 
   return (
     <AppShell>
-      {/* BACKGROUND GLOW */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-[-120px] top-[-120px] h-[320px] w-[320px] rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-[-150px] right-[-120px] h-[320px] w-[320px] rounded-full bg-cyan-400/10 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Smart Financial Intelligence"
           title="Spending Insights & Forecasts"
@@ -155,7 +149,7 @@ export default function Insights() {
               <button
                 type="button"
                 onClick={() => loadInsights(month)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 text-xs font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
               >
                 <RotateCcw size={14} />
                 Refresh
@@ -165,25 +159,18 @@ export default function Insights() {
         />
 
         {loading ? (
-          <div className="space-y-6">
-            <div className="rounded-[30px] border border-white/20 bg-white/75 p-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
-              <PanelSkeleton rows={5} />
-            </div>
+          <div className="space-y-5">
+            <PanelSkeleton rows={5} />
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="rounded-[26px] border border-white/20 bg-white/75 p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80"
-                >
-                  <PanelSkeleton rows={2} />
-                </div>
+                <PanelSkeleton key={i} rows={2} />
               ))}
             </div>
           </div>
         ) : (
           <>
             {/* FINANCIAL HEALTH SCORE HERO */}
-            <section className="relative overflow-hidden rounded-[30px] border border-emerald-100/80 bg-white/85 p-6 shadow-[0_20px_80px_rgba(16,185,129,0.08)] backdrop-blur-2xl dark:border-emerald-900/30 dark:bg-slate-900/85">
+            <section className="sf-card p-5 sm:p-6">
               <div className="grid items-center gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
                 {/* RADIAL SCORE GAUGE */}
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-slate-50/80 p-5 text-center dark:border-slate-800 dark:bg-slate-950/60">

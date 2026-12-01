@@ -8,6 +8,11 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
   const [isEditing, setIsEditing] = useState(false);
   const [newBudget, setNewBudget] = useState(budget || "");
   const [loading, setLoading] = useState(false);
+  const [daysLeftInMonth] = useState(() => {
+    const now = new Date();
+    const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return Math.max(totalDays - now.getDate() + 1, 1);
+  });
 
   useEffect(() => {
     if (!isEditing) setNewBudget(budget || "");
@@ -18,12 +23,16 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
     return Math.min((Number(spent) / Number(budget)) * 100, 100);
   }, [spent, budget]);
 
+  const remainingAmount = Math.max(Number(budget) - Number(spent), 0);
+  const dailySafeLimit =
+    Number(budget) > 0 ? Math.round(remainingAmount / daysLeftInMonth) : 0;
+
   const statusTone =
     percent >= 100
-      ? "bg-rose-500"
+      ? "bg-gradient-to-r from-rose-500 to-rose-600"
       : percent >= 80
-        ? "bg-amber-500"
-        : "bg-indigo-600";
+        ? "bg-gradient-to-r from-amber-500 to-orange-500"
+        : "bg-gradient-to-r from-indigo-600 to-blue-500";
 
   const handleSave = async (e) => {
     if (e) e.preventDefault();
@@ -113,18 +122,29 @@ export default function BudgetProgress({ spent = 0, budget = 0, onUpdate }) {
       ) : null}
 
       <div className="mb-2.5 flex items-end justify-between gap-3">
-        <span className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-          {Math.round(percent)}%
-        </span>
-        <span className="tabular-nums text-xs font-medium text-slate-500 dark:text-slate-400">
-          {formatCurrency(Math.max(Number(budget) - Number(spent), 0))} remaining
+        <div>
+          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            {Math.round(percent)}%
+          </span>
+          {Number(budget) > 0 && (
+            <p className="tabular-nums mt-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+              Safe pace: {formatCurrency(dailySafeLimit)}/day
+            </p>
+          )}
+        </div>
+        <span className="tabular-nums text-xs font-semibold text-slate-600 dark:text-slate-300">
+          {formatCurrency(remainingAmount)} left
         </span>
       </div>
 
-      <div className="h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+      <div className="relative h-2.5 overflow-hidden rounded-full bg-slate-200/85 dark:bg-slate-800">
         <div
           className={`h-full rounded-full transition-all duration-500 ${statusTone}`}
           style={{ width: `${percent}%` }}
+        />
+        <span
+          title="80% Warning Threshold"
+          className="pointer-events-none absolute inset-y-0 left-[80%] w-[2px] bg-slate-400/50 dark:bg-slate-500/50"
         />
       </div>
     </div>

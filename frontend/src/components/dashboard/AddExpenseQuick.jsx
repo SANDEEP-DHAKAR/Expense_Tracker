@@ -199,13 +199,16 @@ export default function AddExpenseQuick() {
   return (
     <section
       id="quick-add-expense"
-      className="sf-card flex h-full flex-col justify-between p-5 sm:p-6"
+      className="sf-card relative flex h-full flex-col justify-between overflow-hidden p-5 sm:p-6"
     >
-      <div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-600 via-blue-600 to-slate-800 opacity-90" />
+      <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-indigo-500/[0.06] blur-2xl" />
+
+      <div className="relative">
         {/* HEADER */}
         <div className="mb-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-indigo-600">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-indigo-900 text-white shadow-sm ring-1 ring-slate-900/10 dark:from-indigo-600 dark:to-indigo-500">
               <Wallet size={18} />
             </div>
 
@@ -231,7 +234,7 @@ export default function AddExpenseQuick() {
               type="button"
               disabled={scanningOcr}
               onClick={() => ocrInputRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200/80 bg-indigo-50/90 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-300"
               title="Scan bill or UPI screenshot using OCR"
             >
               {scanningOcr ? (
@@ -249,7 +252,7 @@ export default function AddExpenseQuick() {
             <button
               type="button"
               onClick={() => setShowSmsBox((p) => !p)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               <Wand2 size={11} />
               SMS
@@ -332,11 +335,11 @@ export default function AddExpenseQuick() {
       </div>
 
       {/* AMOUNT-FIRST FORM CONTROLS */}
-      <form onSubmit={handleSubmit} className="space-y-3">
-        {/* 1. AMOUNT + QUICK PRESET PILLS */}
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <form onSubmit={handleSubmit} className="relative space-y-3">
+        {/* 1. SCULPTED AMOUNT SPOTLIGHT + QUICK PRESET PILLS */}
+        <div className="sf-subcard p-3 transition focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15 dark:focus-within:border-indigo-600">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Amount (₹) *
             </label>
             <div className="flex items-center gap-1">
@@ -345,15 +348,15 @@ export default function AddExpenseQuick() {
                   key={val}
                   type="button"
                   onClick={() => handleAddPresetAmount(val)}
-                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300"
+                  className="rounded-md border border-slate-200/80 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300"
                 >
                   +₹{val}
                 </button>
               ))}
             </div>
           </div>
-          <div className="relative">
-            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-extrabold text-slate-500 dark:text-slate-400">
+          <div className="relative flex items-center rounded-xl border border-slate-200/90 bg-white px-3 dark:border-slate-700/80 dark:bg-slate-950/80">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-sm font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
               ₹
             </span>
             <input
@@ -364,7 +367,7 @@ export default function AddExpenseQuick() {
               placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className={`h-11 w-full pl-8 text-base ${controlClass} tabular-nums font-extrabold`}
+              className="tabular-nums h-11 w-full bg-transparent pl-2.5 text-xl font-extrabold text-slate-900 outline-none placeholder:text-slate-300 dark:text-white dark:placeholder:text-slate-600"
               required
             />
           </div>
@@ -446,7 +449,7 @@ export default function AddExpenseQuick() {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-indigo-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:from-slate-800 hover:to-indigo-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:from-indigo-600 dark:to-indigo-500 dark:hover:from-indigo-500 dark:hover:to-indigo-400"
         >
           <Plus size={16} />
           <span>{loading ? "Saving..." : "Save Expense"}</span>

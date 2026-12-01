@@ -52,7 +52,9 @@ export default function StatsCards() {
       subtitle: `All-time income: ${formatCurrency(totalIncome)}`,
       icon: Banknote,
       accentBar: "from-emerald-500 to-teal-500",
-      iconBg: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+      washBg: "from-emerald-500/[0.06]",
+      iconBg:
+        "border border-emerald-200/75 bg-emerald-50/90 text-emerald-700 shadow-sm dark:border-emerald-500/20 dark:bg-emerald-950/60 dark:text-emerald-300",
       badge:
         savingsRate !== null ? (
           <span
@@ -92,7 +94,9 @@ export default function StatsCards() {
           : `All-time spend: ${formatCurrency(totalSpend)}`,
       icon: CalendarDays,
       accentBar: "from-rose-500 to-orange-500",
-      iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300",
+      washBg: "from-rose-500/[0.06]",
+      iconBg:
+        "border border-rose-200/75 bg-rose-50/90 text-rose-600 shadow-sm dark:border-rose-500/20 dark:bg-rose-950/60 dark:text-rose-300",
       badge:
         budgetLimit > 0 ? (
           <span
@@ -145,7 +149,9 @@ export default function StatsCards() {
           : "Set a budget or record income",
       icon: PiggyBank,
       accentBar: "from-indigo-600 to-blue-600",
-      iconBg: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
+      washBg: "from-indigo-500/[0.07]",
+      iconBg:
+        "border border-indigo-200/75 bg-indigo-50/90 text-indigo-700 shadow-sm dark:border-indigo-500/20 dark:bg-indigo-950/60 dark:text-indigo-300",
       badge: hasIncome ? (
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -208,11 +214,16 @@ export default function StatsCards() {
         : isNearLimit
           ? "from-amber-500 to-orange-500"
           : "from-slate-700 to-indigo-600",
-      iconBg: isOverbudget
-        ? "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300"
+      washBg: isOverbudget
+        ? "from-rose-500/[0.06]"
         : isNearLimit
-          ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
-          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+          ? "from-amber-500/[0.06]"
+          : "from-slate-500/[0.05]",
+      iconBg: isOverbudget
+        ? "border border-rose-200/75 bg-rose-50/90 text-rose-600 shadow-sm dark:border-rose-500/20 dark:bg-rose-950/60 dark:text-rose-300"
+        : isNearLimit
+          ? "border border-amber-200/75 bg-amber-50/90 text-amber-700 shadow-sm dark:border-amber-500/20 dark:bg-amber-950/60 dark:text-amber-300"
+          : "border border-slate-200/80 bg-slate-100/90 text-slate-700 shadow-sm dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300",
       showProgressBar: budgetLimit > 0,
       progressPercent: Math.min(budgetUsed, 100),
       badge:
@@ -264,8 +275,11 @@ export default function StatsCards() {
             <div
               className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r opacity-90 ${card.accentBar}`}
             />
+            <div
+              className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-bl ${card.washBg} to-transparent blur-xl`}
+            />
 
-            <div className="flex items-start justify-between gap-3">
+            <div className="relative flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
                   {card.eyebrow}
@@ -274,26 +288,26 @@ export default function StatsCards() {
               </div>
 
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
               >
                 <Icon size={20} className="stroke-[2.1]" />
               </div>
             </div>
 
-            <div className="mt-4">
-              <h3 className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[26px]">
+            <div className="relative mt-4">
+              <h3 className="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[27px]">
                 {card.value}
               </h3>
             </div>
 
-            <div className="mt-3.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+            <div className="relative mt-3.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
               {card.showProgressBar ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     <span>Usage</span>
                     <span className="tabular-nums">{card.subtitle}</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         isOverbudget

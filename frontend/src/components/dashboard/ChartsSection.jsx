@@ -273,10 +273,11 @@ export default function ChartsSection() {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-stretch">
       {/* 1. MONTHLY SPENDING TREND */}
-      <section className="sf-card flex flex-col justify-between p-5 sm:p-6 xl:col-span-7">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section className="sf-card relative flex flex-col justify-between overflow-hidden p-5 sm:p-6 xl:col-span-7">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-600 via-sky-500 to-slate-800 opacity-85" />
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/85 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/60 dark:text-indigo-300">
               <TrendingUp size={12} />
               Analytics
             </div>
@@ -296,7 +297,7 @@ export default function ChartsSection() {
             </p>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex flex-wrap items-center gap-1 self-start rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner dark:border-slate-800 dark:bg-slate-900">
             {[
               { id: "area", label: "Area", icon: Activity },
               { id: "bar", label: "Bar", icon: BarChart3 },
@@ -313,7 +314,7 @@ export default function ChartsSection() {
                   className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                     active
                       ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                      : "text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
                   }`}
                 >
                   <Icon size={13} />
@@ -357,7 +358,7 @@ export default function ChartsSection() {
             description="Your monthly spending graph will appear here once you record transactions."
           />
         ) : (
-          <div className="h-[300px] w-full">
+          <div className="sf-subcard h-[310px] w-full p-2.5 sm:p-3">
             <ResponsiveContainer width="100%" height="100%">
               {monthlyChartType === "area" ? (
                 <AreaChart
@@ -564,10 +565,11 @@ export default function ChartsSection() {
       </section>
 
       {/* 2. CATEGORY DISTRIBUTION */}
-      <section className="sf-card flex flex-col justify-between p-5 sm:p-6 xl:col-span-5">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section className="sf-card relative flex flex-col justify-between overflow-hidden p-5 sm:p-6 xl:col-span-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-slate-800 via-indigo-600 to-teal-500 opacity-85" />
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300">
               <PieIcon size={12} />
               Distribution
             </div>
@@ -583,14 +585,14 @@ export default function ChartsSection() {
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex items-center gap-1 self-start rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 shadow-inner dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setCategoryChartType("donut")}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                 categoryChartType === "donut"
                   ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  : "text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
               }`}
             >
               <PieIcon size={13} />
@@ -603,7 +605,7 @@ export default function ChartsSection() {
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                 categoryChartType === "bar"
                   ? "bg-slate-900 text-white shadow-sm dark:bg-indigo-600"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  : "text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
               }`}
             >
               <BarChart3 size={13} />
@@ -619,10 +621,10 @@ export default function ChartsSection() {
             description="Category distribution will display here once you add categorized expenses."
           />
         ) : (
-          <div className="flex flex-1 flex-col justify-center">
+          <div className="sf-subcard flex flex-1 flex-col justify-center p-3">
             {categoryChartType === "donut" ? (
               <div className="w-full">
-                <div className="relative h-[220px] w-full">
+                <div className="relative h-[215px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Tooltip content={<CustomTooltip isPercent />} />
@@ -658,20 +660,22 @@ export default function ChartsSection() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                   {categoryData.slice(0, 6).map((item) => (
                     <div
                       key={item.name}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1 text-[11px] font-semibold dark:border-slate-800 dark:bg-slate-900/70"
+                      className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-200/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-semibold shadow-sm dark:border-slate-800 dark:bg-slate-900/90"
                     >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="max-w-[90px] truncate text-slate-700 dark:text-slate-300">
-                        {item.name}
-                      </span>
-                      <span className="tabular-nums font-bold text-slate-900 dark:text-white">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="truncate text-slate-700 dark:text-slate-300">
+                          {item.name}
+                        </span>
+                      </div>
+                      <span className="tabular-nums shrink-0 font-bold text-slate-900 dark:text-white">
                         {item.percent}%
                       </span>
                     </div>
@@ -679,7 +683,7 @@ export default function ChartsSection() {
                 </div>
               </div>
             ) : (
-              <div className="h-[300px] w-full">
+              <div className="h-[290px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={categoryData}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   Ban,
   FolderKanban,
   Megaphone,
@@ -22,6 +23,20 @@ import { PanelSkeleton } from "../components/ui/Skeleton";
 import { PageHeader, secondaryButtonClass } from "../components/ui/Primitives";
 import { getAdminDashboard } from "../api/admin";
 import { formatCurrency, formatDate } from "../utils/format";
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {label}
+      </p>
+      <p className="tabular-nums mt-0.5 text-sm font-extrabold text-indigo-700 dark:text-indigo-300">
+        {formatCurrency(payload[0]?.value || 0)}
+      </p>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
@@ -55,44 +70,48 @@ export default function Dashboard() {
       value: data?.totalUsers || 0,
       sublabel: `${data?.suspendedUsers || 0} suspended`,
       icon: Users,
-      gradient: "from-cyan-500/15 via-blue-500/10 to-transparent",
-      iconBg: "from-cyan-500 to-blue-600",
-      accent: "text-cyan-400",
-      border: "border-cyan-500/20 hover:border-cyan-500/40",
-      badgeBg: "bg-cyan-500/10 border-cyan-500/30 text-cyan-300",
+      topBar: "from-indigo-600 to-sky-500",
+      wash: "from-indigo-500/[0.07]",
+      iconBg:
+        "border border-indigo-200/80 bg-indigo-50 text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300",
+      badgeBg:
+        "border-indigo-200/80 bg-indigo-50 text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/50 dark:text-indigo-300",
     },
     {
-      label: "Total Expenses",
+      label: "Platform Spend",
       value: formatCurrency(data?.totalExpenses || 0),
       sublabel: `${data?.totalExpenseCount || 0} transactions`,
       icon: ReceiptText,
-      gradient: "from-emerald-500/15 via-teal-500/10 to-transparent",
-      iconBg: "from-emerald-500 to-teal-600",
-      accent: "text-emerald-400",
-      border: "border-emerald-500/20 hover:border-emerald-500/40",
-      badgeBg: "bg-emerald-500/10 border-emerald-500/30 text-emerald-300",
+      topBar: "from-sky-500 to-indigo-600",
+      wash: "from-sky-500/[0.07]",
+      iconBg:
+        "border border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-500/25 dark:bg-sky-950/60 dark:text-sky-300",
+      badgeBg:
+        "border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-500/25 dark:bg-sky-950/50 dark:text-sky-300",
     },
     {
       label: "Categories",
       value: data?.totalCategories || 0,
       sublabel: `${data?.globalCategories || 0} global defaults`,
       icon: FolderKanban,
-      gradient: "from-violet-500/15 via-purple-500/10 to-transparent",
-      iconBg: "from-violet-500 to-purple-600",
-      accent: "text-violet-400",
-      border: "border-violet-500/20 hover:border-violet-500/40",
-      badgeBg: "bg-violet-500/10 border-violet-500/30 text-violet-300",
+      topBar: "from-violet-600 to-indigo-500",
+      wash: "from-violet-500/[0.07]",
+      iconBg:
+        "border border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-500/25 dark:bg-violet-950/60 dark:text-violet-300",
+      badgeBg:
+        "border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-500/25 dark:bg-violet-950/50 dark:text-violet-300",
     },
     {
       label: "Broadcasts Sent",
       value: data?.totalBroadcasts || 0,
       sublabel: "System announcements",
       icon: Megaphone,
-      gradient: "from-amber-500/15 via-orange-500/10 to-transparent",
-      iconBg: "from-amber-500 to-orange-600",
-      accent: "text-amber-400",
-      border: "border-amber-500/20 hover:border-amber-500/40",
-      badgeBg: "bg-amber-500/10 border-amber-500/30 text-amber-300",
+      topBar: "from-amber-500 to-orange-500",
+      wash: "from-amber-500/[0.07]",
+      iconBg:
+        "border border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-500/25 dark:bg-amber-950/60 dark:text-amber-300",
+      badgeBg:
+        "border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-500/25 dark:bg-amber-950/50 dark:text-amber-300",
     },
   ];
 
@@ -118,15 +137,15 @@ export default function Dashboard() {
         />
 
         {error ? (
-          <div className="glass-heavy rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300 animate-slide-up">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-300 sm:text-sm">
             {error}
           </div>
         ) : null}
 
         {loading ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
                 <PanelSkeleton key={i} rows={2} />
               ))}
             </div>
@@ -134,46 +153,47 @@ export default function Dashboard() {
           </>
         ) : data ? (
           <>
-            {/* CARDS */}
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-              {cards.map((card, index) => {
+            {/* KPI CARDS */}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {cards.map((card) => {
                 const Icon = card.icon;
 
                 return (
                   <div
                     key={card.label}
-                    className={`card-glass relative overflow-hidden rounded-[28px] border p-6 transition-all duration-300 animate-slide-up ${card.border}`}
-                    style={{ animationDelay: `${index * 100}ms` }}
+                    className="sf-admin-card sf-admin-card-hover group relative flex flex-col justify-between overflow-hidden p-5"
                   >
-                    {/* ACCENT GRADIENT BG */}
                     <div
-                      className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${card.gradient}`}
+                      className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r opacity-90 ${card.topBar}`}
+                    />
+                    <div
+                      className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-bl ${card.wash} to-transparent blur-xl`}
                     />
 
-                    <div className="relative z-10">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                            {card.label}
-                          </p>
-                          <p className="mt-2.5 text-2xl font-black text-white sm:text-3xl tracking-tight">
-                            {card.value}
-                          </p>
-                        </div>
-
-                        <div
-                          className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${card.iconBg} text-white shadow-lg`}
-                        >
-                          <Icon size={22} />
-                        </div>
+                    <div className="relative flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                          {card.label}
+                        </p>
+                        <p className="tabular-nums mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[28px]">
+                          {card.value}
+                        </p>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between gap-2">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${card.badgeBg}`}>
-                          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-                          {card.sublabel || "Platform Active"}
-                        </span>
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105 ${card.iconBg}`}
+                      >
+                        <Icon size={20} />
                       </div>
+                    </div>
+
+                    <div className="relative mt-4 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${card.badgeBg}`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        {card.sublabel || "Platform Active"}
+                      </span>
                     </div>
                   </div>
                 );
@@ -181,17 +201,19 @@ export default function Dashboard() {
             </div>
 
             {/* PLATFORM 6-MONTH TREND */}
-            <section className="card-glass rounded-[28px] border border-white/[0.08] p-6 animate-slide-up">
+            <section className="sf-admin-card relative overflow-hidden p-5 sm:p-6">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-600 via-sky-500 to-slate-800 opacity-85" />
+
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-700 shadow-sm dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
                     <TrendingUp size={19} />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-white sm:text-lg">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
                       6-Month Platform Spend Trend
                     </h2>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Aggregate cross-user transaction volume by month
                     </p>
                   </div>
@@ -199,7 +221,7 @@ export default function Dashboard() {
 
                 <Link
                   to="/users"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
                 >
                   <Ban size={13} />
                   {data?.suspendedUsers || 0} Suspended Account(s)
@@ -207,37 +229,43 @@ export default function Dashboard() {
               </div>
 
               {monthlyTrend.length === 0 ? (
-                <div className="flex h-52 items-center justify-center rounded-2xl border border-white/[0.05] bg-slate-900/40 text-xs text-slate-400">
+                <div className="sf-admin-subcard flex h-52 items-center justify-center text-xs text-slate-500 dark:text-slate-400">
                   No multi-month expense trend data recorded yet.
                 </div>
               ) : (
-                <div className="h-64 w-full">
+                <div className="sf-admin-subcard h-72 w-full p-3 sm:p-4">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={monthlyTrend}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                      <defs>
+                        <linearGradient id="adminSpendBar" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#4f46e5" />
+                          <stop offset="100%" stopColor="#0ea5e9" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="4 4"
+                        stroke="rgba(148,163,184,0.18)"
+                        vertical={false}
+                      />
                       <XAxis
                         dataKey="month"
-                        stroke="#94a3b8"
-                        tick={{ fill: "#94a3b8", fontSize: 12 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12, fontWeight: 600 }}
                       />
                       <YAxis
-                        stroke="#94a3b8"
-                        tick={{ fill: "#94a3b8", fontSize: 12 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12, fontWeight: 600 }}
+                        tickFormatter={(v) => formatCurrency(v, true)}
                       />
-                      <Tooltip
-                        formatter={(value) => formatCurrency(value)}
-                        contentStyle={{
-                          backgroundColor: "#0f172a",
-                          borderColor: "rgba(16,185,129,0.3)",
-                          borderRadius: "12px",
-                          color: "#f8fafc",
-                        }}
-                      />
+                      <Tooltip content={<ChartTooltip />} />
                       <Bar
                         dataKey="total"
                         name="Total Spent"
-                        fill="#10b981"
+                        fill="url(#adminSpendBar)"
                         radius={[8, 8, 0, 0]}
+                        maxBarSize={48}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -246,65 +274,83 @@ export default function Dashboard() {
             </section>
 
             {/* RECENT EXPENSES TABLE */}
-            <section className="card-glass rounded-[28px] border border-white/[0.08] animate-slide-up overflow-hidden">
-              <div className="border-b border-white/[0.06] bg-slate-900/40 px-6 py-5 flex items-center justify-between">
+            <section className="sf-admin-card relative overflow-hidden">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-slate-800 via-indigo-600 to-sky-500 opacity-85" />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800/80 sm:px-6">
                 <div>
-                  <h2 className="text-base font-bold text-white sm:text-lg">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
                     Recent Platform Expenses
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Latest cross-user transactions recorded in system
                   </p>
                 </div>
 
-                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                  {expenses.length} Records
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    {expenses.length} Records
+                  </span>
+                  <Link
+                    to="/expenses"
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    <span>All Logs</span>
+                    <ArrowRight size={13} />
+                  </Link>
+                </div>
               </div>
 
               {expenses.length === 0 ? (
-                <div className="px-6 py-16 text-center text-xs sm:text-sm text-slate-400">
+                <div className="px-6 py-14 text-center text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                   No recent expenses found.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[620px] text-left text-sm">
-                    <thead className="border-b border-white/[0.06] bg-slate-900/60">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/85 dark:border-slate-800 dark:bg-slate-900/60">
                       <tr>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           User
                         </th>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 text-right">
+                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Amount
                         </th>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Note
                         </th>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Created Date
                         </th>
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-white/[0.04]">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {expenses.map((item) => (
                         <tr
                           key={item.id}
-                          className="hover:bg-emerald-500/[0.03] transition-colors"
+                          className="transition-colors hover:bg-indigo-50/35 dark:hover:bg-slate-900/60"
                         >
-                          <td className="px-6 py-4 font-semibold text-white">
-                            {item.user_name || "Unknown user"}
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200/75 bg-indigo-50 text-xs font-bold text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                {(item.user_name || "U").charAt(0).toUpperCase()}
+                              </span>
+                              <span className="font-semibold text-slate-900 dark:text-white">
+                                {item.user_name || "Unknown user"}
+                              </span>
+                            </div>
                           </td>
 
-                          <td className="px-6 py-4 text-right font-black text-emerald-400 tracking-tight">
+                          <td className="tabular-nums px-6 py-4 text-right font-extrabold text-rose-600 dark:text-rose-400">
                             {formatCurrency(item.amount || 0)}
                           </td>
 
-                          <td className="px-6 py-4 text-xs font-medium text-slate-300">
+                          <td className="px-6 py-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                             {item.note || "-"}
                           </td>
 
-                          <td className="px-6 py-4 text-xs font-medium text-slate-400">
+                          <td className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-slate-400">
                             {formatDate(item.created_at)}
                           </td>
                         </tr>

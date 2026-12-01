@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, ReceiptText } from "lucide-react";
+import { ReceiptText, Search } from "lucide-react";
 import Layout from "../components/Layout";
 import { PanelSkeleton } from "../components/ui/Skeleton";
 import { PageHeader, controlClass } from "../components/ui/Primitives";
@@ -48,6 +48,11 @@ export default function Expenses() {
     });
   }, [expenses, search]);
 
+  const filteredTotal = useMemo(
+    () => filteredExpenses.reduce((sum, item) => sum + Number(item?.amount || 0), 0),
+    [filteredExpenses]
+  );
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -73,7 +78,7 @@ export default function Expenses() {
         />
 
         {error ? (
-          <div className="glass-heavy rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300 animate-slide-up">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-300 sm:text-sm">
             {error}
           </div>
         ) : null}
@@ -81,27 +86,32 @@ export default function Expenses() {
         {loading ? (
           <PanelSkeleton rows={8} />
         ) : (
-          <section className="card-glass rounded-[28px] border border-white/[0.08] animate-slide-up overflow-hidden">
-            <div className="border-b border-white/[0.06] bg-slate-900/40 px-6 py-5 flex items-center justify-between">
+          <section className="sf-admin-card relative overflow-hidden">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-600 via-sky-500 to-slate-800 opacity-85" />
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800/80 sm:px-6">
               <div>
-                <h2 className="text-base font-bold text-white sm:text-lg">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
                   All User Expenses
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {filteredExpenses.length} matching transactions
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {filteredExpenses.length} matching transactions • Total:{" "}
+                  <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                    {formatCurrency(filteredTotal)}
+                  </span>
                 </p>
               </div>
 
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                {filteredExpenses.length} Total
+              <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
+                {filteredExpenses.length} Records
               </span>
             </div>
 
             {filteredExpenses.length === 0 ? (
-              <div className="px-6 py-16 text-center text-xs sm:text-sm text-slate-400">
+              <div className="px-6 py-16 text-center text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl glass-heavy flex items-center justify-center">
-                    <ReceiptText size={24} className="text-slate-500" />
+                  <div className="sf-admin-subcard flex h-14 w-14 items-center justify-center rounded-2xl">
+                    <ReceiptText size={24} className="text-slate-400" />
                   </div>
                   <span>No expenses found matching query.</span>
                 </div>
@@ -109,44 +119,42 @@ export default function Expenses() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[860px] text-left text-sm">
-                  <thead className="border-b border-white/[0.06] bg-slate-900/60">
+                  <thead className="border-b border-slate-200/80 bg-slate-50/85 dark:border-slate-800 dark:bg-slate-900/60">
                     <tr>
-                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         User
                       </th>
-                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Category
                       </th>
-                      <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Amount
                       </th>
-                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Date
                       </th>
-                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Note
                       </th>
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-white/[0.04]">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {filteredExpenses.map((item) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-emerald-500/[0.03] transition-colors"
+                        className="transition-colors hover:bg-indigo-50/35 dark:hover:bg-slate-900/60"
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 font-bold text-white shadow-md shadow-emerald-500/20">
-                              {(item?.user_name || "U")
-                                .charAt(0)
-                                .toUpperCase()}
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-800 to-indigo-700 font-bold text-white shadow-sm">
+                              {(item?.user_name || "U").charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-semibold text-white truncate">
+                              <p className="truncate font-semibold text-slate-900 dark:text-white">
                                 {item?.user_name || "Unknown user"}
                               </p>
-                              <p className="text-xs text-slate-400 truncate">
+                              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                                 {item?.user_email || "-"}
                               </p>
                             </div>
@@ -154,20 +162,21 @@ export default function Expenses() {
                         </td>
 
                         <td className="px-6 py-4">
-                          <span className="inline-flex rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
                             {item?.category_name || "Uncategorized"}
                           </span>
                         </td>
 
-                        <td className="px-6 py-4 text-right font-black text-emerald-400 tracking-tight">
+                        <td className="tabular-nums px-6 py-4 text-right font-extrabold text-rose-600 dark:text-rose-400">
                           {formatCurrency(item?.amount || 0)}
                         </td>
 
-                        <td className="px-6 py-4 text-xs font-medium text-slate-400">
+                        <td className="px-6 py-4 text-xs font-medium text-slate-500 dark:text-slate-400">
                           {formatDate(item?.expense_date)}
                         </td>
 
-                        <td className="px-6 py-4 text-xs font-medium text-slate-300">
+                        <td className="px-6 py-4 text-xs font-medium text-slate-600 dark:text-slate-300">
                           {item?.note || "-"}
                         </td>
                       </tr>

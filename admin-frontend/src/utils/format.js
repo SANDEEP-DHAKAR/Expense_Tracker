@@ -4,8 +4,17 @@ export const currencyFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
 });
 
-export function formatCurrency(value) {
-  return currencyFormatter.format(Number(value || 0));
+export function formatCurrency(value, compact = false) {
+  const num = Number(value || 0);
+  if (compact) {
+    if (Math.abs(num) >= 100000) {
+      return `₹${(num / 100000).toFixed(1).replace(/\.0$/, "")}L`;
+    }
+    if (Math.abs(num) >= 1000) {
+      return `₹${(num / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+    }
+  }
+  return currencyFormatter.format(num);
 }
 
 export function formatDate(value) {

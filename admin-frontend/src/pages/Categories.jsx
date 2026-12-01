@@ -162,19 +162,21 @@ export default function Categories() {
         />
 
         {error ? (
-          <div className="glass-heavy rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-300 sm:text-sm">
             {error}
           </div>
         ) : null}
 
         {notice ? (
-          <div className="glass-heavy rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-xs sm:text-sm text-emerald-300">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-950/40 dark:text-emerald-300 sm:text-sm">
             {notice}
           </div>
         ) : null}
 
         {/* ADD GLOBAL CATEGORY */}
-        <section className="card-glass rounded-[28px] border border-white/[0.08] p-6">
+        <section className="sf-admin-card relative overflow-hidden p-5 sm:p-6">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-600 via-sky-500 to-violet-500 opacity-85" />
+
           <form
             onSubmit={handleCreate}
             className="flex flex-col gap-3 sm:flex-row sm:items-center"
@@ -197,7 +199,7 @@ export default function Categories() {
             <button
               type="submit"
               disabled={saving}
-              className={primaryButtonClass}
+              className={`${primaryButtonClass} !h-11`}
             >
               <Plus size={16} />
               {saving ? "Saving..." : "Add Global Category"}
@@ -206,7 +208,7 @@ export default function Categories() {
 
           {/* QUICK PRESETS */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Quick Presets:
             </span>
             {PRESET_CATEGORIES.map((preset) => {
@@ -217,10 +219,10 @@ export default function Categories() {
                   type="button"
                   disabled={saving || exists}
                   onClick={() => handleCreate(null, preset)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     exists
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 opacity-60 cursor-default"
-                      : "border-white/[0.1] bg-slate-900/60 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-300"
+                      ? "cursor-default border-indigo-200/80 bg-indigo-50 text-indigo-700 opacity-70 dark:border-indigo-500/30 dark:bg-indigo-950/60 dark:text-indigo-300"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
                   }`}
                 >
                   {exists ? <Check size={12} /> : <Plus size={12} />}
@@ -236,85 +238,85 @@ export default function Categories() {
         ) : (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
             {/* GLOBAL CATEGORIES LIST */}
-            <section className="card-glass overflow-hidden rounded-[28px] border border-white/[0.08]">
-              <div className="flex items-center justify-between border-b border-white/[0.06] bg-slate-900/40 px-6 py-5">
+            <section className="sf-admin-card relative overflow-hidden">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-slate-800 via-indigo-600 to-sky-500 opacity-85" />
+
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 dark:border-slate-800/80 sm:px-6">
                 <div>
-                  <h2 className="text-base font-bold text-white sm:text-lg">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
                     Shared Global Categories
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Automatically available across all accounts
                   </p>
                 </div>
 
-                <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/25 dark:bg-indigo-950/60 dark:text-indigo-300">
                   {categories.length} Active
                 </span>
               </div>
 
               {categories.length === 0 ? (
-                <div className="px-6 py-16 text-center text-xs sm:text-sm text-slate-400">
+                <div className="px-6 py-16 text-center text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                   No global default categories yet. Add one above or promote a popular user category on the right.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[580px] text-left text-sm">
-                    <thead className="border-b border-white/[0.06] bg-slate-900/60">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/85 dark:border-slate-800 dark:bg-slate-900/60">
                       <tr>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Category Name
                         </th>
-                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Expenses Linked
                         </th>
-                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Total Volume
                         </th>
-                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Created
                         </th>
-                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Actions
                         </th>
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-white/[0.04]">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {categories.map((cat) => {
                         const isEditing = editingId === cat.id;
 
                         return (
                           <tr
                             key={cat.id}
-                            className="transition-colors hover:bg-emerald-500/[0.03]"
+                            className="transition-colors hover:bg-indigo-50/35 dark:hover:bg-slate-900/60"
                           >
                             <td className="px-6 py-4">
                               {isEditing ? (
                                 <input
                                   type="text"
                                   value={editingName}
-                                  onChange={(e) =>
-                                    setEditingName(e.target.value)
-                                  }
+                                  onChange={(e) => setEditingName(e.target.value)}
                                   className={`h-9 w-full max-w-[220px] px-3 ${controlClass}`}
                                 />
                               ) : (
-                                <span className="inline-flex items-center gap-2 font-semibold text-white">
-                                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                                <span className="inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-500" />
                                   {cat.name}
                                 </span>
                               )}
                             </td>
 
-                            <td className="px-6 py-4 text-right text-slate-300">
+                            <td className="tabular-nums px-6 py-4 text-right font-medium text-slate-700 dark:text-slate-300">
                               {Number(cat.expense_count || 0)}
                             </td>
 
-                            <td className="px-6 py-4 text-right font-bold text-emerald-400">
+                            <td className="tabular-nums px-6 py-4 text-right font-bold text-slate-900 dark:text-white">
                               {formatCurrency(cat.total_spent || 0)}
                             </td>
 
-                            <td className="px-6 py-4 text-xs text-slate-400">
+                            <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
                               {formatDate(cat.created_at)}
                             </td>
 
@@ -326,7 +328,7 @@ export default function Categories() {
                                       type="button"
                                       disabled={saving}
                                       onClick={() => handleUpdate(cat.id)}
-                                      className="inline-flex h-8 items-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
+                                      className="inline-flex h-8 items-center gap-1 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-500"
                                     >
                                       <Check size={13} />
                                       Save
@@ -334,7 +336,7 @@ export default function Categories() {
                                     <button
                                       type="button"
                                       onClick={() => setEditingId(null)}
-                                      className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/[0.1] bg-slate-900 px-2.5 text-xs text-slate-300 hover:text-white"
+                                      className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                                     >
                                       <X size={13} />
                                     </button>
@@ -345,7 +347,7 @@ export default function Categories() {
                                       type="button"
                                       onClick={() => startEdit(cat)}
                                       title="Rename global category"
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.1] bg-slate-900/70 text-slate-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-600 dark:hover:text-indigo-300"
                                     >
                                       <Pencil size={14} />
                                     </button>
@@ -354,7 +356,7 @@ export default function Categories() {
                                       disabled={saving}
                                       onClick={() => handleDelete(cat)}
                                       title="Delete global category"
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20"
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-400"
                                     >
                                       <Trash2 size={14} />
                                     </button>
@@ -372,18 +374,20 @@ export default function Categories() {
             </section>
 
             {/* POPULAR CUSTOM CATEGORIES */}
-            <aside className="card-glass h-fit rounded-[28px] border border-white/[0.08] p-6">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <aside className="sf-admin-card relative h-fit overflow-hidden p-6">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-violet-500 to-indigo-600 opacity-85" />
+
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 <Sparkles size={14} />
                 Popular User Categories
               </div>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Top custom category names created by users. Promote useful ones into global defaults.
               </p>
 
               <div className="mt-4 space-y-2.5">
                 {customTrends.length === 0 ? (
-                  <div className="glass-light rounded-xl border border-white/[0.04] px-4 py-6 text-center text-xs text-slate-400">
+                  <div className="sf-admin-subcard px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     No custom user category data yet.
                   </div>
                 ) : (
@@ -394,13 +398,13 @@ export default function Categories() {
                     return (
                       <div
                         key={trend.name}
-                        className="glass-light flex items-center justify-between gap-3 rounded-xl border border-white/[0.05] px-3.5 py-2.5"
+                        className="sf-admin-tile flex items-center justify-between gap-3 px-3.5 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-white">
+                          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                             {trend.name}
                           </p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             Used by {trend.user_count}{" "}
                             {Number(trend.user_count) === 1 ? "user" : "users"}
                           </p>
@@ -410,10 +414,10 @@ export default function Categories() {
                           type="button"
                           disabled={saving || alreadyGlobal}
                           onClick={() => handleCreate(null, trend.name)}
-                          className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                          className={`shrink-0 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                             alreadyGlobal
-                              ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                              : "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                              ? "border-indigo-200/80 bg-indigo-50 text-indigo-700 opacity-75 dark:border-indigo-500/30 dark:bg-indigo-950/60 dark:text-indigo-300"
+                              : "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
                           }`}
                         >
                           {alreadyGlobal ? "Global" : "Promote"}

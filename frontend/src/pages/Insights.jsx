@@ -30,9 +30,11 @@ import {
 import toast from "react-hot-toast";
 
 import AppShell from "../components/AppShell";
+import CalendarHeatmap from "../components/insights/CalendarHeatmap";
+import MonthlyPdfButton from "../components/MonthlyPdfButton";
 import { PageHeader, controlClass } from "../components/ui/Primitives";
 import { PanelSkeleton } from "../components/ui/Skeleton";
-import { getInsights } from "../api/insights";
+import { getCalendarHeatmap, getInsights } from "../api/insights";
 import { formatCurrency } from "../utils/format";
 
 const WALLET_COLORS = ["#10b981", "#06b6d4", "#8b5cf6", "#f59e0b", "#f43f5e", "#3b82f6"];
@@ -88,13 +90,18 @@ function SimpleTooltip({ active, payload, label }) {
 export default function Insights() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [data, setData] = useState(null);
+  const [calendarData, setCalendarData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const loadInsights = useCallback(async (targetMonth) => {
     try {
       setLoading(true);
-      const res = await getInsights(targetMonth);
-      setData(res?.data?.data || null);
+      const [insightsRes, calRes] = await Promise.all([
+        getInsights(targetMonth),
+        getCalendarHeatmap(targetMonth).catch(() => ({ data: { data: null } })),
+      ]);
+      setData(insightsRes?.data?.data || null);
+      setCalendarData(calRes?.data?.data || null);
     } catch (err) {
       console.error("LOAD INSIGHTS ERROR:", err);
       toast.error(err?.response?.data?.message || "Failed to load insights");
@@ -139,6 +146,11 @@ export default function Insights() {
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
                 className={`h-10 rounded-xl ${controlClass}`}
+              />
+              <MonthlyPdfButton
+                month={month}
+                label="PDF Statement"
+                compact
               />
               <button
                 type="button"
@@ -424,6 +436,9 @@ export default function Insights() {
                 </div>
               )}
             </section>
+
+            {/* DAILY SPENDING CALENDAR HEATMAP */}
+            <CalendarHeatmap calendarData={calendarData} />
 
             {/* CHARTS GRID */}
             <div className="grid gap-6 lg:grid-cols-2">

@@ -1,10 +1,19 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { BarChart3, ReceiptText, ShieldCheck, Users } from "lucide-react";
+import {
+  BarChart3,
+  FolderKanban,
+  Megaphone,
+  ReceiptText,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 
 const items = [
   { label: "Dashboard", path: "/dashboard", icon: BarChart3 },
   { label: "Users", path: "/users", icon: Users },
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
+  { label: "Categories", path: "/categories", icon: FolderKanban },
+  { label: "Broadcasts", path: "/broadcasts", icon: Megaphone },
 ];
 
 export default function Sidebar() {

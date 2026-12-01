@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Handshake,
+  MessageCircle,
   Pencil,
   Phone,
   Plus,
@@ -17,6 +18,7 @@ import {
 import toast from "react-hot-toast";
 
 import AppShell from "../components/AppShell";
+import SplitReminderModal from "../components/splits/SplitReminderModal";
 import {
   PageHeader,
   controlClass,
@@ -25,6 +27,7 @@ import {
 import { PanelSkeleton } from "../components/ui/Skeleton";
 import { getAccounts } from "../api/accounts";
 import { getCategories } from "../api/categories";
+import { getProfile } from "../api/profile";
 import {
   createSplitBill,
   createSplitContact,
@@ -52,6 +55,8 @@ export default function Splits() {
   });
   const [categories, setCategories] = useState([]);
   const [accounts, setAccounts] = useState([]);
+  const [userProfile, setUserProfile] = useState({ name: "", upi_id: "" });
+  const [remindContact, setRemindContact] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Left panel mode: 'split' | 'udhar' | 'contact'
@@ -114,10 +119,11 @@ export default function Splits() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [splitsRes, catsRes, accRes] = await Promise.all([
+      const [splitsRes, catsRes, accRes, profRes] = await Promise.all([
         getSplitsOverview(),
         getCategories().catch(() => ({ data: { data: [] } })),
         getAccounts().catch(() => ({ data: { data: { accounts: [] } } })),
+        getProfile().catch(() => ({ data: { data: {} } })),
       ]);
 
       const payload = splitsRes?.data?.data || {};
@@ -137,6 +143,11 @@ export default function Splits() {
       );
       setCategories(catsRes?.data?.data || []);
       setAccounts(accRes?.data?.data?.accounts || []);
+      const profData = profRes?.data?.data || {};
+      setUserProfile({
+        name: profData.user?.name || "",
+        upi_id: profData.preferences?.upi_id || "",
+      });
     } catch (err) {
       console.error("LOAD SPLITS ERROR:", err);
       toast.error(err?.response?.data?.message || "Failed to load splits & udhar");
@@ -1178,6 +1189,11 @@ export default function Splits() {
                                           Settled: {formatCurrency(contact.received_total + contact.paid_total)}
                                         </span>
                                       )}
+                                      {contact.last_reminded_at && (
+                                        <span className="rounded-md bg-cyan-50 px-1.5 py-0.5 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300">
+                                          Reminded {formatDate(contact.last_reminded_at)}
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                 </div>
@@ -1212,6 +1228,17 @@ export default function Splits() {
                                 </div>
 
                                 <div className="flex items-center gap-1.5">
+                                  {isPositive && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setRemindContact(contact)}
+                                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                                      title="Send WhatsApp & UPI reminder"
+                                    >
+                                      <MessageCircle size={13} />
+                                      Remind
+                                    </button>
+                                  )}
                                   {contact.net_balance !== 0 && (
                                     <button
                                       type="button"
@@ -1503,6 +1530,27 @@ export default function Splits() {
           </div>
         </div>
       </div>
+
+      {remindContact && (
+        <SplitReminderModal
+          contact={remindContact}
+          bills={bills}
+          userProfile={userProfile}
+          onClose={() => setRemindContact(null)}
+          onUpiSaved={(newUpi) =>
+            setUserProfile((prev) => ({ ...prev, upi_id: newUpi }))
+          }
+          onReminded={(contactId, ts) =>
+            setContacts((prev) =>
+              prev.map((c) =>
+                c.id === contactId
+                  ? { ...c, last_reminded_at: ts || new Date().toISOString() }
+                  : c
+              )
+            )
+          }
+        />
+      )}
     </AppShell>
   );
 }

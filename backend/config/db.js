@@ -210,6 +210,7 @@ const ensureFeatureTables = async () => {
                         budget_alert_threshold INT NOT NULL DEFAULT 80,
                         email_alerts_enabled TINYINT(1) NOT NULL DEFAULT 0,
                         weekly_digest_enabled TINYINT(1) NOT NULL DEFAULT 0,
+                        upi_id VARCHAR(120) DEFAULT NULL,
                         updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                         PRIMARY KEY (user_id),
                         CONSTRAINT fk_user_prefs_user FOREIGN KEY (user_id)
@@ -224,6 +225,7 @@ const ensureFeatureTables = async () => {
                         phone VARCHAR(30) DEFAULT NULL,
                         email VARCHAR(120) DEFAULT NULL,
                         note VARCHAR(255) DEFAULT NULL,
+                        last_reminded_at TIMESTAMP NULL DEFAULT NULL,
                         created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY (id),
                         KEY idx_split_contacts_user (user_id),
@@ -311,6 +313,21 @@ const ensureFeatureTables = async () => {
                             REFERENCES expenses (id) ON DELETE CASCADE
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
                 `),
+                db.query(`
+                    CREATE TABLE IF NOT EXISTS admin_broadcasts (
+                        id INT NOT NULL AUTO_INCREMENT,
+                        admin_id INT DEFAULT NULL,
+                        type VARCHAR(50) NOT NULL DEFAULT 'announcement',
+                        title VARCHAR(140) NOT NULL,
+                        message TEXT NOT NULL,
+                        recipient_count INT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (id),
+                        KEY idx_admin_broadcasts_created (created_at),
+                        CONSTRAINT fk_broadcasts_admin FOREIGN KEY (admin_id)
+                            REFERENCES users (id) ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+                `),
             ]);
 
             await Promise.all([
@@ -373,6 +390,24 @@ const ensureFeatureTables = async () => {
                 "account_id",
                 "INT DEFAULT NULL",
                 "idx_recurring_account_id"
+            );
+            await ensureColumnWithIndex(
+                "users",
+                "is_suspended",
+                "TINYINT(1) NOT NULL DEFAULT 0",
+                "idx_users_is_suspended"
+            );
+            await ensureColumnWithIndex(
+                "user_preferences",
+                "upi_id",
+                "VARCHAR(120) DEFAULT NULL",
+                null
+            );
+            await ensureColumnWithIndex(
+                "split_contacts",
+                "last_reminded_at",
+                "TIMESTAMP NULL DEFAULT NULL",
+                null
             );
         })().catch((err) => {
             featureTablesPromise = null;

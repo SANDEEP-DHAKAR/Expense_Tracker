@@ -1,6 +1,7 @@
 const {
     fetchProfile,
     updateProfileAndPreferences,
+    updateUpiIdOnly,
     changeUserPassword,
     revokeAllSessions,
     exportFullUserBackup,
@@ -27,6 +28,22 @@ const updateProfile = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Profile & preferences updated successfully",
+            data,
+        });
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+const updateUpi = async (req, res) => {
+    try {
+        const data = await updateUpiIdOnly(req.user.id, req.body?.upiId);
+        return res.status(200).json({
+            success: true,
+            message: "UPI ID saved successfully",
             data,
         });
     } catch (error) {
@@ -81,6 +98,7 @@ const exportBackup = async (req, res) => {
 module.exports = {
     getProfile,
     updateProfile,
+    updateUpi,
     changePassword,
     revokeSessions,
     exportBackup,

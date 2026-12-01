@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Copy,
   Download,
   FileText,
   Image as ImageIcon,
+  Loader2,
   Paperclip,
   RefreshCw,
+  ScanLine,
   Trash2,
   Upload,
   X,
@@ -21,6 +24,8 @@ import { formatCurrency, formatDate } from "../utils/format";
 import {
   compressAndReadReceiptFile,
   formatFileSize,
+  parseUpiOrBillText,
+  scanReceiptImageWithOcr,
 } from "../utils/receiptHelper";
 
 export default function ReceiptModal({
@@ -33,6 +38,9 @@ export default function ReceiptModal({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [scanningOcr, setScanningOcr] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrResult, setOcrResult] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +128,31 @@ export default function ReceiptModal({
     document.body.appendChild(link);
     link.click();
     link.remove();
+  };
+
+  const handleScanExistingReceipt = async () => {
+    if (!receipt?.data_url || receipt?.mime_type === "application/pdf") return;
+    try {
+      setScanningOcr(true);
+      setOcrProgress(0);
+      const { text, confidence } = await scanReceiptImageWithOcr(receipt.data_url, {
+        onProgress: (p) => setOcrProgress(p),
+      });
+      const parsed = parseUpiOrBillText(text);
+      setOcrResult({ text, confidence, parsed });
+      toast.success("Receipt scanned with OCR");
+    } catch (err) {
+      toast.error(err?.message || "Failed to scan receipt");
+    } finally {
+      setScanningOcr(false);
+      setOcrProgress(0);
+    }
+  };
+
+  const handleCopyOcrText = async () => {
+    if (!ocrResult?.text) return;
+    await navigator.clipboard.writeText(ocrResult.text);
+    toast.success("Scanned receipt text copied");
   };
 
   const isPdf = receipt?.mime_type === "application/pdf";
@@ -217,6 +250,46 @@ export default function ReceiptModal({
                   />
                 </div>
               )}
+
+              {ocrResult && (
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                      OCR Extracted Details ({ocrResult.confidence}% confidence)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyOcrText}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                    >
+                      <Copy size={12} />
+                      Copy Text
+                    </button>
+                  </div>
+                  {ocrResult.parsed?.matchedFields > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-2 text-[11px] font-semibold">
+                      {ocrResult.parsed.amount && (
+                        <span className="rounded-lg bg-white px-2 py-0.5 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                          Detected Amount: {formatCurrency(ocrResult.parsed.amount)}
+                        </span>
+                      )}
+                      {ocrResult.parsed.expenseDate && (
+                        <span className="rounded-lg bg-white px-2 py-0.5 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                          Date: {ocrResult.parsed.expenseDate}
+                        </span>
+                      )}
+                      {ocrResult.parsed.note && (
+                        <span className="rounded-lg bg-white px-2 py-0.5 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                          Merchant: {ocrResult.parsed.note}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-xl bg-white/80 p-2.5 font-mono text-[11px] text-slate-700 dark:bg-slate-900/80 dark:text-slate-300">
+                    {ocrResult.text || "No readable text found."}
+                  </pre>
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-950/40">
@@ -261,14 +334,36 @@ export default function ReceiptModal({
             </button>
 
             {receipt?.data_url && (
-              <button
-                type="button"
-                onClick={handleDownload}
-                className={secondaryButtonClass}
-              >
-                <Download size={15} />
-                Download
-              </button>
+              <>
+                {!isPdf && (
+                  <button
+                    type="button"
+                    disabled={scanningOcr}
+                    onClick={handleScanExistingReceipt}
+                    className={secondaryButtonClass}
+                  >
+                    {scanningOcr ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        Scanning {ocrProgress}%
+                      </>
+                    ) : (
+                      <>
+                        <ScanLine size={15} />
+                        Extract Text (OCR)
+                      </>
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className={secondaryButtonClass}
+                >
+                  <Download size={15} />
+                  Download
+                </button>
+              </>
             )}
           </div>
 

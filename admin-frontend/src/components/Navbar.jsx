@@ -1,12 +1,23 @@
 import { useContext } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
-import { BarChart3, LogOut, ReceiptText, ShieldCheck, Users, User } from "lucide-react";
+import {
+  BarChart3,
+  FolderKanban,
+  LogOut,
+  Megaphone,
+  ReceiptText,
+  ShieldCheck,
+  Users,
+  User,
+} from "lucide-react";
 import { AdminAuthContext } from "../context/AdminAuthContextValue";
 
 const mobileItems = [
   { label: "Dashboard", path: "/dashboard", icon: BarChart3 },
   { label: "Users", path: "/users", icon: Users },
   { label: "Expenses", path: "/expenses", icon: ReceiptText },
+  { label: "Categories", path: "/categories", icon: FolderKanban },
+  { label: "Broadcasts", path: "/broadcasts", icon: Megaphone },
 ];
 
 export default function Navbar() {
@@ -63,7 +74,7 @@ export default function Navbar() {
       </div>
 
       {/* MOBILE NAVIGATION TABS */}
-      <nav className="mt-3 grid grid-cols-3 gap-2 overflow-hidden xl:hidden">
+      <nav className="mt-3 grid grid-cols-2 gap-2 overflow-hidden sm:grid-cols-5 xl:hidden">
         {mobileItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.path;

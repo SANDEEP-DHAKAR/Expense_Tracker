@@ -13,6 +13,7 @@ const {
     createContact,
     updateContact,
     deleteContact,
+    markReminded,
     createBill,
     deleteBill,
     createSettlement,
@@ -25,6 +26,7 @@ router.get("/", getAll);
 router.post("/contacts", validateSplitContactBody, createContact);
 router.put("/contacts/:id", validateNumericIdParam("id"), validateSplitContactBody, updateContact);
 router.delete("/contacts/:id", validateNumericIdParam("id"), deleteContact);
+router.post("/contacts/:id/reminded", validateNumericIdParam("id"), markReminded);
 router.post("/bills", validateSplitBillBody, createBill);
 router.delete("/bills/:id", validateNumericIdParam("id"), deleteBill);
 router.post("/settlements", validateSplitSettlementBody, createSettlement);

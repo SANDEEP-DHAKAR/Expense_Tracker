@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  Camera,
   FileText,
+  Loader2,
   Paperclip,
   Plus,
+  ScanLine,
   Sparkles,
   Trash2,
   Wallet,
@@ -20,6 +23,7 @@ import {
   compressAndReadReceiptFile,
   formatFileSize,
   parseUpiOrBillText,
+  scanReceiptImageWithOcr,
 } from "../utils/receiptHelper";
 
 export default function AddExpense({
@@ -51,8 +55,12 @@ export default function AddExpense({
     useState(false);
 
   const fileInputRef = useRef(null);
+  const ocrInputRef = useRef(null);
   const [receipt, setReceipt] = useState(null);
   const [processingReceipt, setProcessingReceipt] = useState(false);
+  const [scanningOcr, setScanningOcr] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrPreviewText, setOcrPreviewText] = useState("");
   const [showSmsParser, setShowSmsParser] = useState(false);
   const [smsText, setSmsText] = useState("");
 
@@ -102,25 +110,86 @@ export default function AddExpense({
     }
   };
 
-  const handleParseSms = () => {
-    if (!smsText.trim()) {
-      toast.error("Paste a UPI or Bank SMS message first");
-      return;
-    }
-
-    const parsed = parseUpiOrBillText(smsText, categories);
-    if (parsed.matchedFields === 0) {
-      toast.error("Could not detect amount or merchant in this text");
-      return;
+  const applyParsedFields = (parsed, sourceLabel = "text") => {
+    if (!parsed || parsed.matchedFields === 0) {
+      toast.error(`Could not detect amount or merchant in this ${sourceLabel}`);
+      return false;
     }
 
     if (parsed.note) setTitle(parsed.note);
     if (parsed.amount) setAmount(parsed.amount);
     if (parsed.expenseDate) setDate(parsed.expenseDate);
     if (parsed.categoryId) setCategoryId(parsed.categoryId);
+    if (parsed.accountId) setAccountId(parsed.accountId);
 
-    toast.success(`Auto-filled ${parsed.matchedFields} field(s) from text`);
-    setShowSmsParser(false);
+    toast.success(`Auto-filled ${parsed.matchedFields} field(s) from ${sourceLabel}`);
+    return true;
+  };
+
+  const runOcrOnReceiptData = async (receiptObj) => {
+    if (!receiptObj?.dataUrl || receiptObj.mimeType === "application/pdf") {
+      toast.error("OCR works on JPG, PNG, or WEBP bill/UPI images");
+      return;
+    }
+
+    try {
+      setScanningOcr(true);
+      setOcrProgress(0);
+      const { text, confidence } = await scanReceiptImageWithOcr(
+        receiptObj.dataUrl,
+        {
+          onProgress: (pct) => setOcrProgress(pct),
+        }
+      );
+
+      setOcrPreviewText(text);
+      if (!text) {
+        toast.error("No readable text found in this image");
+        return;
+      }
+
+      const parsed = parseUpiOrBillText(text, categories, accounts);
+      const ok = applyParsedFields(parsed, `bill scan (${confidence}% conf.)`);
+      if (!ok) {
+        setSmsText(text);
+        setShowSmsParser(true);
+      }
+    } catch (err) {
+      console.error("OCR SCAN ERROR:", err);
+      toast.error(err?.message || "Could not scan receipt image");
+    } finally {
+      setScanningOcr(false);
+      setOcrProgress(0);
+    }
+  };
+
+  const handleOcrFileSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      setProcessingReceipt(true);
+      const prepared = await compressAndReadReceiptFile(file);
+      setReceipt(prepared);
+      setProcessingReceipt(false);
+      await runOcrOnReceiptData(prepared);
+    } catch (err) {
+      setProcessingReceipt(false);
+      toast.error(err?.message || "Could not process receipt file");
+    }
+  };
+
+  const handleParseSms = () => {
+    if (!smsText.trim()) {
+      toast.error("Paste a UPI or Bank SMS message first");
+      return;
+    }
+
+    const parsed = parseUpiOrBillText(smsText, categories, accounts);
+    if (applyParsedFields(parsed, "SMS/text")) {
+      setShowSmsParser(false);
+    }
   };
 
   const handleAdd = async (event) => {
@@ -170,6 +239,7 @@ export default function AddExpense({
       setCategoryId("");
       setReceipt(null);
       setSmsText("");
+      setOcrPreviewText("");
 
       toast.success(
         "Expense added successfully"
@@ -228,21 +298,73 @@ export default function AddExpense({
 
       {/* FORM */}
       <div className="relative z-10 space-y-4">
-        {/* SMART SMS / BILL AUTO-FILL */}
+        {/* SMART SMS / RECEIPT OCR AUTO-FILL */}
         <div className="rounded-2xl border border-emerald-200/60 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-          <div className="flex items-center justify-between gap-2">
+          <input
+            ref={ocrInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleOcrFileSelect}
+            className="hidden"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <Wand2 size={14} />
-              Smart UPI / Bank SMS Auto-Fill
+              Smart Auto-Fill (OCR / SMS)
             </div>
-            <button
-              type="button"
-              onClick={() => setShowSmsParser((prev) => !prev)}
-              className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
-            >
-              {showSmsParser ? "Hide" : "Paste SMS"}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={scanningOcr || processingReceipt}
+                onClick={() => ocrInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
+              >
+                {scanningOcr ? (
+                  <>
+                    <Loader2 size={12} className="animate-spin" />
+                    Scanning {ocrProgress}%
+                  </>
+                ) : (
+                  <>
+                    <Camera size={12} />
+                    Scan Bill (OCR)
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSmsParser((prev) => !prev)}
+                className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
+              >
+                {showSmsParser ? "Hide SMS" : "Paste SMS"}
+              </button>
+            </div>
           </div>
+
+          {scanningOcr && (
+            <div className="mt-2.5 space-y-1">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-950">
+                <div
+                  className="h-full rounded-full bg-emerald-600 transition-all duration-200"
+                  style={{ width: `${Math.max(ocrProgress, 8)}%` }}
+                />
+              </div>
+              <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                Reading receipt text locally in browser... {ocrProgress}%
+              </p>
+            </div>
+          )}
+
+          {ocrPreviewText && !scanningOcr && (
+            <details className="mt-2 rounded-xl border border-emerald-200/60 bg-white/70 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+              <summary className="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-300">
+                View scanned OCR text
+              </summary>
+              <pre className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap font-mono text-[10px] leading-relaxed">
+                {ocrPreviewText}
+              </pre>
+            </details>
+          )}
 
           {showSmsParser && (
             <div className="mt-3 space-y-2.5">
@@ -417,14 +539,30 @@ export default function AddExpense({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setReceipt(null)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/40 dark:bg-slate-900 dark:text-rose-400"
-              >
-                <Trash2 size={13} />
-                Remove
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {receipt.mimeType !== "application/pdf" && (
+                  <button
+                    type="button"
+                    disabled={scanningOcr}
+                    onClick={() => runOcrOnReceiptData(receipt)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                  >
+                    <ScanLine size={13} />
+                    {scanningOcr ? `${ocrProgress}%` : "Scan OCR"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReceipt(null);
+                    setOcrPreviewText("");
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/40 dark:bg-slate-900 dark:text-rose-400"
+                >
+                  <Trash2 size={13} />
+                  Remove
+                </button>
+              </div>
             </div>
           ) : (
             <button

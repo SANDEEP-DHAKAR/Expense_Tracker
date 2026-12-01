@@ -7,6 +7,7 @@ const {
     removeSplitBill,
     recordSettlement,
     removeSettlement,
+    recordContactReminder,
 } = require("../services/splitService");
 
 const getAll = async (req, res) => {
@@ -124,11 +125,24 @@ const deleteSettlement = async (req, res) => {
     }
 };
 
+const markReminded = async (req, res) => {
+    try {
+        const result = await recordContactReminder(req.params.id, req.user.id);
+        return res.status(200).json(result);
+    } catch (error) {
+        return res.status(error.status || 400).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
 module.exports = {
     getAll,
     createContact,
     updateContact,
     deleteContact,
+    markReminded,
     createBill,
     deleteBill,
     createSettlement,

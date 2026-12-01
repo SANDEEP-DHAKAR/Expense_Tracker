@@ -3,6 +3,7 @@ import { Plus, RefreshCcw, Sparkles } from "lucide-react";
 
 import NotificationBell from "../NotificationBell";
 import NotificationsPanel from "../NotificationsPanel";
+import MonthlyPdfButton from "../MonthlyPdfButton";
 
 import { useDashboard } from "../../context/DashboardContextValue";
 
@@ -94,6 +95,12 @@ export default function Header() {
               </div>
             )}
           </div>
+
+          {/* PDF STATEMENT */}
+          <MonthlyPdfButton
+            label="PDF"
+            className="inline-flex h-10 sm:h-12 items-center justify-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-emerald-200/70 bg-white/80 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-emerald-700 shadow-sm backdrop-blur transition-all duration-300 hover:scale-[1.02] hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/30 dark:bg-slate-900/70 dark:text-emerald-300 dark:hover:bg-slate-800 shrink-0 whitespace-nowrap"
+          />
 
           {/* REFRESH */}
           <button

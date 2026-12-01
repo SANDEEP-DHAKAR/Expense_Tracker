@@ -162,10 +162,26 @@ const extractDateIso = (text) => {
   }
 
   const textMonthMatch = text.match(
-    /\b(\d{1,2})[-\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[-\s,]*(20\d{2}|\d{2})?\b/i
+    /\b(\d{1,2})[-\s,]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[-\s,]*(20\d{2}|\d{2})?\b/i
   );
   if (textMonthMatch) {
     const [, d, mon, rawY] = textMonthMatch;
+    const m = MONTHS[mon.toLowerCase()];
+    const y = rawY
+      ? rawY.length === 2
+        ? `20${rawY}`
+        : rawY
+      : String(new Date().getFullYear());
+    if (m && Number(d) >= 1 && Number(d) <= 31) {
+      return `${y}-${m}-${pad2(d)}`;
+    }
+  }
+
+  const mdyTextMatch = text.match(
+    /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(20\d{2}|\d{2})?\b/i
+  );
+  if (mdyTextMatch) {
+    const [, mon, d, rawY] = mdyTextMatch;
     const m = MONTHS[mon.toLowerCase()];
     const y = rawY
       ? rawY.length === 2
@@ -181,19 +197,73 @@ const extractDateIso = (text) => {
 };
 
 const extractAmountValue = (text) => {
-  const patterns = [
-    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
-    /(?:debited\s+(?:by|with|for)|paid|spent|total(?:\s+amount)?|bill\s+amount|amt)\s*[:-]?\s*(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
-    /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:rs\.?|inr|debited|paid)/i,
+  // First pass: high-confidence explicit patterns (SMS & payment confirmations)
+  const directPatterns = [
+    /(?:debited\s+(?:by|with|for)|paid|spent|grand\s+total|net\s+payable|amount\s+paid|total\s+payable|bill\s+amount|total\s+amount)\s*[:-]?\s*(?:rs\.?|inr|₹|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i,
+    /(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:debited|paid|spent|sent|transferred)/i,
   ];
 
-  for (const regex of patterns) {
+  for (const regex of directPatterns) {
     const match = text.match(regex);
     if (match?.[1]) {
       const numeric = Number(match[1].replace(/,/g, ""));
-      if (Number.isFinite(numeric) && numeric > 0 && numeric < 100000000) {
+      if (Number.isFinite(numeric) && numeric > 0 && numeric < 10000000) {
         return String(numeric);
       }
+    }
+  }
+
+  // Second pass: line-level context scoring for OCR receipts & screenshots
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const candidates = [];
+
+  lines.forEach((line, idx) => {
+    const lower = line.toLowerCase();
+    // Skip lines that typically hold non-payable numbers
+    if (
+      /\b(?:avl\s*bal|available\s*bal|bal(?:ance)?|gstin|tin|fssai|mobile|mob|phone|tel|pin|utr|ref(?:\s*no)?|invoice\s*no|bill\s*no|order\s*id|txn\s*id|card\s*no)\b/i.test(
+        lower
+      )
+    ) {
+      return;
+    }
+
+    const matches = line.matchAll(/(?:rs\.?|inr|₹|\$|€|£)?\s*([0-9]{1,7}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)/gi);
+    for (const m of matches) {
+      const raw = m[1];
+      const val = Number(raw.replace(/,/g, ""));
+      if (!Number.isFinite(val) || val <= 0 || val > 5000000) continue;
+      // Skip likely years/PIN codes/phone fragments without decimals or currency sign
+      const hasCurrency = /(?:rs\.?|inr|₹|\$|€|£)/i.test(m[0]);
+      const hasDecimal = raw.includes(".");
+      if (!hasCurrency && !hasDecimal && val >= 1900 && val <= 2099) continue;
+      if (!hasCurrency && !hasDecimal && raw.replace(/,/g, "").length >= 6) continue;
+
+      let score = 0;
+      if (/\b(?:grand\s*total|net\s*payable|amount\s*paid|total\s*payable|you\s*paid|paid\s*successfully)\b/i.test(lower)) score += 12;
+      else if (/\btotal\b/i.test(lower)) score += 8;
+      if (/\b(?:debited|paid|amount|amt|bill)\b/i.test(lower)) score += 5;
+      if (hasCurrency) score += 6;
+      if (hasDecimal) score += 3;
+      if (/\b(?:sub\s*total|subtotal|cgst|sgst|igst|tax|discount|round\s*off|qty|rate)\b/i.test(lower)) score -= 6;
+      // Receipts usually put total near the bottom half
+      if (idx > lines.length * 0.45) score += 1;
+
+      candidates.push({ val, score });
+    }
+  });
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => b.score - a.score || b.val - a.val);
+    return String(candidates[0].val);
+  }
+
+  // Fallback currency pattern
+  const fallbackMatch = text.match(/(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+  if (fallbackMatch?.[1]) {
+    const numeric = Number(fallbackMatch[1].replace(/,/g, ""));
+    if (Number.isFinite(numeric) && numeric > 0 && numeric < 10000000) {
+      return String(numeric);
     }
   }
 
@@ -202,15 +272,18 @@ const extractAmountValue = (text) => {
 
 const cleanMerchant = (raw) =>
   String(raw || "")
-    .replace(/\b(?:on|via|ref|utr|upi|txn|avl|bal|a\/c|ac)\b.*$/i, "")
+    .replace(/\b(?:on|via|ref|utr|upi|txn|avl|bal|a\/c|ac|paid|completed|transaction)\b.*$/i, "")
     .replace(/[^a-zA-Z0-9\s&.'/-]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
 
+const NOISE_HEADER_REGEX =
+  /^(?:dear|alert|update|total|date|tax\s*invoice|invoice|receipt|bill\s*of\s*supply|gstin|gst|fssai|welcome|thank\s*you|payment\s*successful|transaction\s*successful|paid\s*successfully|upi\s*transaction|google\s*pay|phonepe|paytm|bhim|completed|from|bank|powered\s*by|\+?\d[\d\s-]{6,})$/i;
+
 const extractNoteText = (text) => {
   const merchantPatterns = [
-    /(?:paid\s+to|sent\s+to|transferred\s+to|towards|merchant)\s*[:-]?\s*([^\n.;,]{2,60})/i,
+    /(?:paid\s+to|sent\s+to|payment\s+to|transferred\s+to|towards|merchant(?:\s+name)?)\s*[:-]?\s*([^\n.;,]{2,60})/i,
     /\binfo\s*[:-]?\s*(?:upi\/[^/\n]+\/)?([^\n.;,]{2,60})/i,
     /\bat\s+([A-Z0-9][A-Za-z0-9\s&.'-]{2,45})(?:\s+on\b|\s+via\b|[.,\n]|$)/,
     /\bto\s+([A-Za-z][A-Za-z0-9\s&.'-]{2,45})(?:\s+on\b|\s+via\b|\s+ref\b|[.,\n]|$)/i,
@@ -220,7 +293,7 @@ const extractNoteText = (text) => {
     const match = text.match(regex);
     if (match?.[1]) {
       const cleaned = cleanMerchant(match[1]);
-      if (cleaned.length >= 2) {
+      if (cleaned.length >= 2 && !NOISE_HEADER_REGEX.test(cleaned)) {
         return cleaned;
       }
     }
@@ -229,7 +302,13 @@ const extractNoteText = (text) => {
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.length >= 3 && !/^(dear|alert|update|total|date)/i.test(l));
+    .filter((l) => {
+      if (l.length < 3 || l.length > 60) return false;
+      if (NOISE_HEADER_REGEX.test(l)) return false;
+      if (/^[\d\s.,₹$:/-]+$/.test(l)) return false;
+      if (/\b(?:gstin|invoice|tel|ph:|mob:|www\.|http)\b/i.test(l)) return false;
+      return /[a-zA-Z]{2,}/.test(l);
+    });
 
   if (lines.length > 0) {
     return cleanMerchant(lines[0]);
@@ -382,7 +461,48 @@ export const suggestCategoryId = (rawText, noteText, categories = []) => {
   return "";
 };
 
-export const parseUpiOrBillText = (rawText, categories = []) => {
+export const suggestAccountId = (rawText, accounts = []) => {
+  if (!Array.isArray(accounts) || accounts.length === 0) return "";
+  const lower = String(rawText || "").toLowerCase();
+
+  // Direct account name match first (e.g. "HDFC", "ICICI", "SBI")
+  const namedMatch = accounts.find((acc) => {
+    const accName = String(acc?.name || "").trim().toLowerCase();
+    return accName.length >= 3 && lower.includes(accName);
+  });
+  if (namedMatch) return String(namedMatch.id);
+
+  // Payment mode heuristic match
+  if (/\b(?:upi|gpay|google\s*pay|phonepe|paytm|bhim|vpa)\b/i.test(lower)) {
+    const upiAcc = accounts.find(
+      (a) => a.type === "upi" || /upi/i.test(a.name || "")
+    );
+    if (upiAcc) return String(upiAcc.id);
+  }
+
+  if (/\b(?:credit\s*card|visa|mastercard|rupay\s*credit|amex)\b/i.test(lower)) {
+    const cardAcc = accounts.find(
+      (a) => a.type === "credit_card" || /card/i.test(a.name || "")
+    );
+    if (cardAcc) return String(cardAcc.id);
+  }
+
+  if (/\b(?:debit\s*card|neft|imps|rtgs|netbanking|bank\s*a\/c|a\/c)\b/i.test(lower)) {
+    const bankAcc = accounts.find((a) => a.type === "bank");
+    if (bankAcc) return String(bankAcc.id);
+  }
+
+  if (/\bcash\b/i.test(lower)) {
+    const cashAcc = accounts.find(
+      (a) => a.type === "cash" || /cash/i.test(a.name || "")
+    );
+    if (cashAcc) return String(cashAcc.id);
+  }
+
+  return "";
+};
+
+export const parseUpiOrBillText = (rawText, categories = [], accounts = []) => {
   const normalized = String(rawText || "").trim();
   if (!normalized) {
     return {
@@ -390,6 +510,7 @@ export const parseUpiOrBillText = (rawText, categories = []) => {
       expenseDate: "",
       note: "",
       categoryId: "",
+      accountId: "",
       matchedFields: 0,
     };
   }
@@ -398,14 +519,50 @@ export const parseUpiOrBillText = (rawText, categories = []) => {
   const expenseDate = extractDateIso(normalized);
   const note = extractNoteText(normalized);
   const categoryId = suggestCategoryId(normalized, note, categories);
+  const accountId = suggestAccountId(normalized, accounts);
 
-  const matchedFields = [amount, expenseDate, note, categoryId].filter(Boolean).length;
+  const matchedFields = [amount, expenseDate, note, categoryId, accountId].filter(
+    Boolean
+  ).length;
 
   return {
     amount,
     expenseDate,
     note,
     categoryId,
+    accountId,
     matchedFields,
   };
+};
+
+export const scanReceiptImageWithOcr = async (imageSource, { onProgress } = {}) => {
+  if (!imageSource) {
+    throw new Error("No receipt image provided for OCR scan");
+  }
+
+  const { createWorker } = await import("tesseract.js");
+  let worker = null;
+
+  try {
+    worker = await createWorker("eng", 1, {
+      logger: (msg) => {
+        if (msg?.status === "recognizing text" && typeof msg.progress === "number") {
+          onProgress?.(Math.round(msg.progress * 100));
+        }
+      },
+    });
+
+    const result = await worker.recognize(imageSource);
+    const text = String(result?.data?.text || "").trim();
+    const confidence = Math.round(Number(result?.data?.confidence || 0));
+
+    return {
+      text,
+      confidence,
+    };
+  } finally {
+    if (worker) {
+      await worker.terminate().catch(() => {});
+    }
+  }
 };

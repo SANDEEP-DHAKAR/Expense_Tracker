@@ -10,6 +10,7 @@ const {
     createSettlement,
     getSettlements,
     deleteSettlement,
+    markContactReminded,
 } = require("../models/splitModel");
 const { addExpense } = require("./expenseService");
 const { assertAccountOwnership } = require("./accountService");
@@ -64,6 +65,7 @@ const formatContactRow = (row) => {
         net_balance: Math.abs(netBalance) < 0.01 ? 0 : netBalance,
         status,
         activity_count: Number(row.shares_count || 0) + Number(row.settlements_count || 0),
+        last_reminded_at: row.last_reminded_at || null,
         created_at: row.created_at,
     };
 };
@@ -405,6 +407,22 @@ const removeSettlement = async (id, userId) => {
     };
 };
 
+const recordContactReminder = async (id, userId) => {
+    const result = await markContactReminded(id, userId);
+    if (result.affectedRows === 0) {
+        throw createHttpError("Contact not found", 404);
+    }
+    const updated = await getContactById(id, userId);
+    return {
+        success: true,
+        message: "Reminder timestamp recorded",
+        data: {
+            id: updated?.id || Number(id),
+            last_reminded_at: updated?.last_reminded_at || new Date().toISOString(),
+        },
+    };
+};
+
 module.exports = {
     fetchSplitsOverview,
     addContact,
@@ -414,4 +432,5 @@ module.exports = {
     removeSplitBill,
     recordSettlement,
     removeSettlement,
+    recordContactReminder,
 };

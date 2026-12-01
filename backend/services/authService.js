@@ -64,6 +64,12 @@ const loginUser = async (email, password) => {
         throw error;
     }
 
+    if (Number(user.is_suspended) === 1) {
+        const error = new Error("Your account has been suspended by an administrator. Please contact support.");
+        error.status = 403;
+        throw error;
+    }
+
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken();
 
@@ -115,6 +121,12 @@ const refreshAuth = async (refreshToken) => {
     if (!user) {
         const error = new Error('User not found');
         error.status = 404;
+        throw error;
+    }
+
+    if (Number(user.is_suspended) === 1) {
+        const error = new Error("Your account has been suspended by an administrator.");
+        error.status = 403;
         throw error;
     }
 
@@ -181,6 +193,10 @@ const googleAuthService = async (idToken) => {
             email,
             role: "user",
         };
+    } else if (Number(user.is_suspended) === 1) {
+        const error = new Error("Your account has been suspended by an administrator. Please contact support.");
+        error.status = 403;
+        throw error;
     }
 
     const accessToken = generateAccessToken(user);

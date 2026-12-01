@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const db = require("../config/db");
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
 
@@ -29,7 +30,34 @@ const authMiddleware = (req, res, next) => {
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-        req.user = decoded;
+        await db.ensureFeatureTables?.();
+        const [rows] = await db.query(
+            `SELECT id, role, COALESCE(is_suspended, 0) AS is_suspended
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [decoded.id]
+        );
+
+        if (!rows.length) {
+            return res.status(401).json({
+                success: false,
+                message: "User account no longer exists",
+            });
+        }
+
+        if (Number(rows[0].is_suspended) === 1) {
+            return res.status(403).json({
+                success: false,
+                code: "ACCOUNT_SUSPENDED",
+                message: "Your account has been suspended by an administrator.",
+            });
+        }
+
+        req.user = {
+            ...decoded,
+            role: rows[0].role || decoded.role,
+        };
 
         next();
 

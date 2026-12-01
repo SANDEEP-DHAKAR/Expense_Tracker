@@ -293,9 +293,10 @@ const validateGoalTransactionBody = (req, res, next) => {
 };
 
 const ALLOWED_CURRENCIES = ["INR", "USD", "EUR", "GBP"];
+const upiRegex = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/;
 
 const validateProfileUpdateBody = (req, res, next) => {
-    const { name, currency, budgetAlertThreshold } = req.body || {};
+    const { name, currency, budgetAlertThreshold, upiId } = req.body || {};
     const errors = [];
 
     if (!name || typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
@@ -312,8 +313,25 @@ const validateProfileUpdateBody = (req, res, next) => {
     ) {
         errors.push("budgetAlertThreshold must be an integer between 50 and 99");
     }
+    if (upiId !== undefined && upiId !== null && String(upiId).trim() !== "") {
+        const cleanUpi = String(upiId).trim();
+        if (cleanUpi.length > 120 || !upiRegex.test(cleanUpi)) {
+            errors.push("Invalid UPI ID format (example: username@okicici)");
+        }
+    }
 
     if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
+const validateUpiUpdateBody = (req, res, next) => {
+    const { upiId } = req.body || {};
+    const cleanUpi = upiId !== undefined && upiId !== null ? String(upiId).trim() : "";
+
+    if (cleanUpi && (cleanUpi.length > 120 || !upiRegex.test(cleanUpi))) {
+        return badRequest(res, ["Invalid UPI ID format (example: username@okicici)"]);
+    }
+
     return next();
 };
 
@@ -497,6 +515,40 @@ const validateBulkDeleteBody = (req, res, next) => {
     return next();
 };
 
+const validateUserStatusBody = (req, res, next) => {
+    const { isSuspended } = req.body || {};
+    if (typeof isSuspended !== "boolean") {
+        return badRequest(res, ["isSuspended must be a boolean"]);
+    }
+    return next();
+};
+
+const ALLOWED_BROADCAST_TYPES = new Set([
+    "announcement",
+    "info",
+    "warning",
+    "success",
+    "danger",
+]);
+
+const validateAdminBroadcastBody = (req, res, next) => {
+    const { title, message, type } = req.body || {};
+    const errors = [];
+
+    if (!title || typeof title !== "string" || !title.trim() || title.trim().length > 140) {
+        errors.push("title is required and must be up to 140 characters");
+    }
+    if (!message || typeof message !== "string" || !message.trim() || message.trim().length > 1000) {
+        errors.push("message is required and must be up to 1000 characters");
+    }
+    if (type !== undefined && !ALLOWED_BROADCAST_TYPES.has(String(type).toLowerCase())) {
+        errors.push("type must be announcement, info, warning, success, or danger");
+    }
+
+    if (errors.length) return badRequest(res, errors);
+    return next();
+};
+
 module.exports = {
     validateSignup,
     validateLogin,
@@ -513,12 +565,15 @@ module.exports = {
     validateGoalBody,
     validateGoalTransactionBody,
     validateProfileUpdateBody,
+    validateUpiUpdateBody,
     validateChangePasswordBody,
     validateExpenseImportBody,
     validateSplitContactBody,
     validateSplitBillBody,
     validateSplitSettlementBody,
     validateReceiptBody,
+    validateUserStatusBody,
+    validateAdminBroadcastBody,
     validateNumericIdParam,
     validateBulkDeleteBody,
 };

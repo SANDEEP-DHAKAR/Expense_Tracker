@@ -1,3 +1,4 @@
+const db = require('../config/db');
 const {
     insertCategory,
     getCategories,
@@ -27,7 +28,17 @@ const createCategoryService = async (userId, data) => {
 
 // 🔥 DEFAULT CATEGORIES AUTO INSERT
 const createDefaultCategories = async (userId) => {
-    const defaultCategories = ['Food', 'Travel', 'Shopping', 'Bills'];
+    let defaultCategories = ['Food', 'Travel', 'Shopping', 'Bills'];
+    try {
+        const [globalRows] = await db.query(
+            `SELECT name FROM categories WHERE user_id IS NULL ORDER BY id ASC`
+        );
+        if (globalRows.length > 0) {
+            defaultCategories = [...new Set(globalRows.map((r) => r.name).filter(Boolean))];
+        }
+    } catch {
+        // Fallback to built-in defaults if global lookup fails
+    }
     await insertDefaultCategories(userId, defaultCategories);
 };
 

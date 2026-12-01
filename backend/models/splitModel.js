@@ -250,6 +250,15 @@ const deleteSettlement = async (id, userId) => {
     return result;
 };
 
+const markContactReminded = async (id, userId) => {
+    await db.ensureFeatureTables?.();
+    const [result] = await db.query(
+        `UPDATE split_contacts SET last_reminded_at = NOW() WHERE id = ? AND user_id = ?`,
+        [id, userId]
+    );
+    return result;
+};
+
 module.exports = {
     getContactsWithBalances,
     getContactById,
@@ -262,4 +271,5 @@ module.exports = {
     createSettlement,
     getSettlements,
     deleteSettlement,
+    markContactReminded,
 };

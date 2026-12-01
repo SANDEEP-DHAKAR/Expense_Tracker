@@ -60,6 +60,15 @@ api.interceptors.response.use(
         const originalRequest = error.config;
 
         if (
+            error.response?.status === 403 &&
+            error.response?.data?.code === "ACCOUNT_SUSPENDED"
+        ) {
+            localStorage.removeItem("user");
+            window.dispatchEvent(new Event("auth-logout"));
+            return Promise.reject(error);
+        }
+
+        if (
             error.response?.status === 401 &&
             originalRequest &&
             !originalRequest._retry &&

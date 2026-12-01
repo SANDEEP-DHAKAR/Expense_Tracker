@@ -9,6 +9,9 @@ export const updateSplitContact = (id, data) =>
 
 export const deleteSplitContact = (id) => api.delete(`/splits/contacts/${id}`);
 
+export const markSplitContactReminded = (id) =>
+  api.post(`/splits/contacts/${id}/reminded`);
+
 export const createSplitBill = (data) => api.post("/splits/bills", data);
 
 export const deleteSplitBill = (id) => api.delete(`/splits/bills/${id}`);

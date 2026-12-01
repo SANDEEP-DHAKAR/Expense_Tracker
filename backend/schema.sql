@@ -24,9 +24,11 @@ CREATE TABLE `users` (
     `email` VARCHAR(150) NOT NULL COMMENT 'Unique user email address',
     `password` VARCHAR(255) NOT NULL COMMENT 'Bcrypt-hashed password string',
     `role` VARCHAR(20) DEFAULT 'user' COMMENT 'Role hierarchy: user or admin',
+    `is_suspended` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Suspension lock: 0 = active, 1 = suspended',
     `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Registration timestamp',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_users_email` (`email`)
+    UNIQUE KEY `uk_users_email` (`email`),
+    KEY `idx_users_is_suspended` (`is_suspended`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='User master authentication & role management table';
 
@@ -333,6 +335,7 @@ CREATE TABLE `user_preferences` (
     `budget_alert_threshold` INT NOT NULL DEFAULT 80 COMMENT 'Custom warning alert % (50-99)',
     `email_alerts_enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Send budget alert emails via SMTP',
     `weekly_digest_enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Weekly summary digest preference',
+    `upi_id` VARCHAR(120) DEFAULT NULL COMMENT 'User UPI VPA for receiving split/udhar payments',
     `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`),
     CONSTRAINT `fk_user_prefs_user` FOREIGN KEY (`user_id`)
@@ -356,6 +359,7 @@ CREATE TABLE `split_contacts` (
     `phone` VARCHAR(30) DEFAULT NULL COMMENT 'Optional phone number',
     `email` VARCHAR(120) DEFAULT NULL COMMENT 'Optional email address',
     `note` VARCHAR(255) DEFAULT NULL COMMENT 'Optional note',
+    `last_reminded_at` TIMESTAMP NULL DEFAULT NULL COMMENT 'Timestamp of last WhatsApp/UPI reminder',
     `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_split_contacts_user` (`user_id`),
@@ -445,6 +449,26 @@ CREATE TABLE `expense_receipts` (
         REFERENCES `expenses` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Bill and receipt attachments per expense';
+
+-- ==============================================================================
+-- 8j. TABLE: admin_broadcasts
+-- Audit log of system-wide broadcast notifications sent by admins.
+-- ==============================================================================
+DROP TABLE IF EXISTS `admin_broadcasts`;
+CREATE TABLE `admin_broadcasts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `admin_id` INT DEFAULT NULL COMMENT 'Sender admin user ID',
+    `type` VARCHAR(50) NOT NULL DEFAULT 'announcement' COMMENT 'announcement, info, warning, success, danger',
+    `title` VARCHAR(140) NOT NULL COMMENT 'Broadcast heading',
+    `message` TEXT NOT NULL COMMENT 'Broadcast message body',
+    `recipient_count` INT NOT NULL DEFAULT 0 COMMENT 'Number of users notified',
+    `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_admin_broadcasts_created` (`created_at`),
+    CONSTRAINT `fk_broadcasts_admin` FOREIGN KEY (`admin_id`)
+        REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+COMMENT='Admin system-wide broadcast notifications log';
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AdminProtectedRoute from "./routes/AdminProtectedRoute";
+import Broadcasts from "./pages/Broadcasts";
+import Categories from "./pages/Categories";
 import Dashboard from "./pages/Dashboard";
 import Expenses from "./pages/Expenses";
 import Login from "./pages/Login";
@@ -32,6 +34,22 @@ function App() {
           element={
             <AdminProtectedRoute>
               <Expenses />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/categories"
+          element={
+            <AdminProtectedRoute>
+              <Categories />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/broadcasts"
+          element={
+            <AdminProtectedRoute>
+              <Broadcasts />
             </AdminProtectedRoute>
           }
         />

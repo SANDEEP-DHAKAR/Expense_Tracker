@@ -1,4 +1,6 @@
 const db = require("../config/db");
+const { fetchAccountsOverview } = require("./accountService");
+const { fetchProfile } = require("./profileService");
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -448,6 +450,427 @@ const computeInsightsForUser = async (userId, month = new Date().toISOString().s
     };
 };
 
+const validateMonthParam = (month) => {
+    if (!MONTH_REGEX.test(month)) {
+        const err = new Error("month must be in YYYY-MM format");
+        err.status = 400;
+        throw err;
+    }
+};
+
+const getCalendarHeatmapForUser = async (
+    userId,
+    month = new Date().toISOString().slice(0, 7)
+) => {
+    await db.ensureFeatureTables?.();
+    validateMonthParam(month);
+
+    const { totalDays, daysElapsed, isCurrentMonth } = getMonthMeta(month);
+    const [yearNum, monthNum] = month.split("-").map(Number);
+
+    const [[expenseRows], [incomeRows], [budgetRows]] = await Promise.all([
+        db.query(
+            `SELECT
+                e.id,
+                DATE_FORMAT(e.expense_date, '%Y-%m-%d') AS date_str,
+                e.amount,
+                e.note,
+                e.description,
+                COALESCE(c.name, 'Uncategorized') AS category_name,
+                COALESCE(a.name, '') AS account_name
+             FROM expenses e
+             LEFT JOIN categories c ON e.category_id = c.id
+             LEFT JOIN payment_accounts a ON e.account_id = a.id
+             WHERE e.user_id = ?
+               AND DATE_FORMAT(e.expense_date, '%Y-%m') = ?
+             ORDER BY e.expense_date ASC, e.id DESC`,
+            [userId, month]
+        ),
+        db.query(
+            `SELECT
+                i.id,
+                DATE_FORMAT(i.income_date, '%Y-%m-%d') AS date_str,
+                i.amount,
+                i.source,
+                i.note,
+                COALESCE(a.name, '') AS account_name
+             FROM incomes i
+             LEFT JOIN payment_accounts a ON i.account_id = a.id
+             WHERE i.user_id = ?
+               AND DATE_FORMAT(i.income_date, '%Y-%m') = ?
+             ORDER BY i.income_date ASC, i.id DESC`,
+            [userId, month]
+        ),
+        db.query(
+            `SELECT monthly_limit FROM budgets WHERE user_id = ? AND month = ?`,
+            [userId, month]
+        ),
+    ]);
+
+    const budgetLimit = Number(budgetRows[0]?.monthly_limit || 0);
+    const dailyBudgetTarget =
+        budgetLimit > 0 ? Number((budgetLimit / totalDays).toFixed(2)) : 0;
+
+    const expByDate = new Map();
+    expenseRows.forEach((row) => {
+        const list = expByDate.get(row.date_str) || [];
+        list.push({
+            id: row.id,
+            type: "expense",
+            amount: Number(row.amount || 0),
+            note: row.note || row.description || row.category_name,
+            category_name: row.category_name,
+            account_name: row.account_name || null,
+        });
+        expByDate.set(row.date_str, list);
+    });
+
+    const incByDate = new Map();
+    incomeRows.forEach((row) => {
+        const list = incByDate.get(row.date_str) || [];
+        list.push({
+            id: row.id,
+            type: "income",
+            amount: Number(row.amount || 0),
+            source: row.source,
+            note: row.note || row.source,
+            account_name: row.account_name || null,
+        });
+        incByDate.set(row.date_str, list);
+    });
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const rawDays = [];
+    let maxDailySpend = 0;
+
+    for (let day = 1; day <= totalDays; day += 1) {
+        const dateStr = `${month}-${pad2(day)}`;
+        const dayExpenses = expByDate.get(dateStr) || [];
+        const dayIncomes = incByDate.get(dateStr) || [];
+
+        const spendTotal = Number(
+            dayExpenses.reduce((sum, item) => sum + item.amount, 0).toFixed(2)
+        );
+        const incomeTotal = Number(
+            dayIncomes.reduce((sum, item) => sum + item.amount, 0).toFixed(2)
+        );
+
+        if (spendTotal > maxDailySpend) {
+            maxDailySpend = spendTotal;
+        }
+
+        const catTotals = new Map();
+        dayExpenses.forEach((e) => {
+            catTotals.set(
+                e.category_name,
+                (catTotals.get(e.category_name) || 0) + e.amount
+            );
+        });
+
+        let topCategory = null;
+        let topCatAmt = 0;
+        catTotals.forEach((amt, name) => {
+            if (amt > topCatAmt) {
+                topCatAmt = amt;
+                topCategory = name;
+            }
+        });
+
+        const weekday = new Date(yearNum, monthNum - 1, day).getDay(); // 0=Sun..6=Sat
+
+        rawDays.push({
+            date: dateStr,
+            day,
+            weekday,
+            is_today: dateStr === todayStr,
+            is_future: dateStr > todayStr,
+            spend_total: spendTotal,
+            income_total: incomeTotal,
+            tx_count: dayExpenses.length,
+            income_count: dayIncomes.length,
+            top_category: topCategory,
+            expenses: dayExpenses,
+            incomes: dayIncomes,
+        });
+    }
+
+    // Compute heat intensity levels (0 = no spend, 1..4 relative scale)
+    const baselineMax =
+        dailyBudgetTarget > 0
+            ? Math.max(dailyBudgetTarget * 2, maxDailySpend)
+            : maxDailySpend;
+
+    const days = rawDays.map((d) => {
+        let intensity = 0;
+        if (d.spend_total > 0 && baselineMax > 0) {
+            const ratio = d.spend_total / baselineMax;
+            if (ratio <= 0.25) intensity = 1;
+            else if (ratio <= 0.5) intensity = 2;
+            else if (ratio <= 0.8) intensity = 3;
+            else intensity = 4;
+        }
+        return { ...d, intensity };
+    });
+
+    // Calculate streaks & summary up to elapsed days in month
+    const evaluatedDays = isCurrentMonth
+        ? days.filter((d) => d.day <= daysElapsed)
+        : days.filter((d) => !d.is_future);
+
+    let noSpendDays = 0;
+    let activeSpendDays = 0;
+    let longestNoSpendStreak = 0;
+    let runningStreak = 0;
+    let highestSpendDay = null;
+    let totalMonthSpend = 0;
+    let totalMonthIncome = 0;
+
+    evaluatedDays.forEach((d) => {
+        totalMonthSpend += d.spend_total;
+        totalMonthIncome += d.income_total;
+
+        if (d.spend_total === 0) {
+            noSpendDays += 1;
+            runningStreak += 1;
+            if (runningStreak > longestNoSpendStreak) {
+                longestNoSpendStreak = runningStreak;
+            }
+        } else {
+            activeSpendDays += 1;
+            runningStreak = 0;
+            if (!highestSpendDay || d.spend_total > highestSpendDay.amount) {
+                highestSpendDay = {
+                    date: d.date,
+                    amount: d.spend_total,
+                    top_category: d.top_category,
+                };
+            }
+        }
+    });
+
+    // Current active no-spend streak counting backwards from latest evaluated day
+    let currentNoSpendStreak = 0;
+    for (let i = evaluatedDays.length - 1; i >= 0; i -= 1) {
+        if (evaluatedDays[i].spend_total === 0) {
+            currentNoSpendStreak += 1;
+        } else {
+            break;
+        }
+    }
+
+    const avgActiveDaySpend =
+        activeSpendDays > 0
+            ? Number((totalMonthSpend / activeSpendDays).toFixed(2))
+            : 0;
+
+    return {
+        month,
+        first_weekday: new Date(yearNum, monthNum - 1, 1).getDay(),
+        total_days: totalDays,
+        days_evaluated: evaluatedDays.length,
+        daily_budget_target: dailyBudgetTarget,
+        summary: {
+            total_spend: Number(totalMonthSpend.toFixed(2)),
+            total_income: Number(totalMonthIncome.toFixed(2)),
+            no_spend_days: noSpendDays,
+            active_spend_days: activeSpendDays,
+            current_no_spend_streak: currentNoSpendStreak,
+            longest_no_spend_streak: longestNoSpendStreak,
+            avg_active_day_spend: avgActiveDaySpend,
+            highest_spend_day: highestSpendDay,
+        },
+        days,
+    };
+};
+
+const getMonthlyStatementForUser = async (
+    userId,
+    month = new Date().toISOString().slice(0, 7)
+) => {
+    await db.ensureFeatureTables?.();
+    validateMonthParam(month);
+
+    const { totalDays, daysElapsed } = getMonthMeta(month);
+
+    const [
+        profileData,
+        accountsOverview,
+        [expenseRows],
+        [incomeRows],
+        [budgetRows],
+        [catBudgetRows],
+    ] = await Promise.all([
+        fetchProfile(userId),
+        fetchAccountsOverview(userId),
+        db.query(
+            `SELECT
+                e.id,
+                DATE_FORMAT(e.expense_date, '%Y-%m-%d') AS expense_date,
+                e.amount,
+                e.note,
+                e.description,
+                COALESCE(c.name, 'Uncategorized') AS category_name,
+                COALESCE(a.name, 'Default / Unassigned') AS account_name
+             FROM expenses e
+             LEFT JOIN categories c ON e.category_id = c.id
+             LEFT JOIN payment_accounts a ON e.account_id = a.id
+             WHERE e.user_id = ?
+               AND DATE_FORMAT(e.expense_date, '%Y-%m') = ?
+             ORDER BY e.expense_date DESC, e.id DESC`,
+            [userId, month]
+        ),
+        db.query(
+            `SELECT
+                i.id,
+                DATE_FORMAT(i.income_date, '%Y-%m-%d') AS income_date,
+                i.source,
+                i.amount,
+                i.note,
+                COALESCE(a.name, 'Default / Unassigned') AS account_name
+             FROM incomes i
+             LEFT JOIN payment_accounts a ON i.account_id = a.id
+             WHERE i.user_id = ?
+               AND DATE_FORMAT(i.income_date, '%Y-%m') = ?
+             ORDER BY i.income_date DESC, i.id DESC`,
+            [userId, month]
+        ),
+        db.query(
+            `SELECT monthly_limit FROM budgets WHERE user_id = ? AND month = ?`,
+            [userId, month]
+        ),
+        db.query(
+            `SELECT cb.monthly_limit, c.name AS category_name
+             FROM category_budgets cb
+             JOIN categories c ON cb.category_id = c.id
+             WHERE cb.user_id = ? AND cb.month = ?`,
+            [userId, month]
+        ),
+    ]);
+
+    const totalExpense = Number(
+        expenseRows.reduce((sum, e) => sum + Number(e.amount || 0), 0).toFixed(2)
+    );
+    const totalIncome = Number(
+        incomeRows.reduce((sum, i) => sum + Number(i.amount || 0), 0).toFixed(2)
+    );
+    const netSavings = Number((totalIncome - totalExpense).toFixed(2));
+    const savingsRate =
+        totalIncome > 0
+            ? Number(((netSavings / totalIncome) * 100).toFixed(1))
+            : null;
+
+    const budgetLimit = Number(budgetRows[0]?.monthly_limit || 0);
+    const budgetRemaining =
+        budgetLimit > 0 ? Number((budgetLimit - totalExpense).toFixed(2)) : null;
+    const budgetUsedPct =
+        budgetLimit > 0
+            ? Number(((totalExpense / budgetLimit) * 100).toFixed(1))
+            : null;
+
+    const catBudgetMap = new Map();
+    catBudgetRows.forEach((cb) => {
+        catBudgetMap.set(cb.category_name, Number(cb.monthly_limit || 0));
+    });
+
+    const catMap = new Map();
+    expenseRows.forEach((e) => {
+        const key = e.category_name || "Uncategorized";
+        const curr = catMap.get(key) || {
+            category_name: key,
+            tx_count: 0,
+            total_spent: 0,
+        };
+        curr.tx_count += 1;
+        curr.total_spent += Number(e.amount || 0);
+        catMap.set(key, curr);
+    });
+
+    // Ensure categories that only have a budget limit also appear in breakdown
+    catBudgetMap.forEach((_, catName) => {
+        if (!catMap.has(catName)) {
+            catMap.set(catName, {
+                category_name: catName,
+                tx_count: 0,
+                total_spent: 0,
+            });
+        }
+    });
+
+    const categories = Array.from(catMap.values())
+        .map((c) => {
+            const totalSpent = Number(c.total_spent.toFixed(2));
+            const sharePct =
+                totalExpense > 0
+                    ? Number(((totalSpent / totalExpense) * 100).toFixed(1))
+                    : 0;
+            const limit = catBudgetMap.get(c.category_name) || null;
+            let status = "No Budget";
+            if (limit && limit > 0) {
+                const ratio = (totalSpent / limit) * 100;
+                status = ratio > 100 ? "Exceeded" : ratio >= 80 ? "Near Limit" : "On Track";
+            }
+            return {
+                category_name: c.category_name,
+                tx_count: c.tx_count,
+                total_spent: totalSpent,
+                share_pct: sharePct,
+                budget_limit: limit,
+                status,
+            };
+        })
+        .sort((a, b) => b.total_spent - a.total_spent);
+
+    return {
+        month,
+        generated_at: new Date().toISOString(),
+        user: profileData.user,
+        preferences: profileData.preferences,
+        summary: {
+            total_income: totalIncome,
+            total_expense: totalExpense,
+            net_savings: netSavings,
+            savings_rate: savingsRate,
+            budget_limit: budgetLimit,
+            budget_remaining: budgetRemaining,
+            budget_used_pct: budgetUsedPct,
+            expense_count: expenseRows.length,
+            income_count: incomeRows.length,
+            avg_daily_spend:
+                daysElapsed > 0 ? Number((totalExpense / daysElapsed).toFixed(2)) : 0,
+            total_days: totalDays,
+        },
+        accounts: (accountsOverview?.accounts || []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            type: a.type,
+            current_balance: a.current_balance,
+            monthly_spent: a.monthly_spent,
+            monthly_income: a.monthly_income,
+        })),
+        categories,
+        incomes: incomeRows.map((i) => ({
+            id: i.id,
+            income_date: i.income_date,
+            source: i.source,
+            amount: Number(i.amount || 0),
+            note: i.note || "",
+            account_name: i.account_name,
+        })),
+        expenses: expenseRows.map((e) => ({
+            id: e.id,
+            expense_date: e.expense_date,
+            note: e.note || e.description || e.category_name,
+            category_name: e.category_name,
+            account_name: e.account_name,
+            amount: Number(e.amount || 0),
+        })),
+    };
+};
+
 module.exports = {
     computeInsightsForUser,
+    getCalendarHeatmapForUser,
+    getMonthlyStatementForUser,
 };

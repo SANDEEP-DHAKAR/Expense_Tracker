@@ -6,9 +6,14 @@ import AppShell from "../components/AppShell";
 import AddExpense from "../components/AddExpense";
 import ExpenseList from "../components/ExpenseList";
 import ImportExpensesModal from "../components/ImportExpensesModal";
+import MonthlyPdfButton from "../components/MonthlyPdfButton";
 
 import { PanelSkeleton } from "../components/ui/Skeleton";
-import { PageHeader, secondaryButtonClass } from "../components/ui/Primitives";
+import {
+  PageHeader,
+  controlClass,
+  secondaryButtonClass,
+} from "../components/ui/Primitives";
 
 import { getAccounts } from "../api/accounts";
 import { getCategories } from "../api/categories";
@@ -20,6 +25,9 @@ export default function Expenses() {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [statementMonth, setStatementMonth] = useState(() =>
+    new Date().toISOString().slice(0, 7)
+  );
 
   // FETCH DATA (safe + optimized)
   const fetchExpenses = useCallback(async () => {
@@ -97,14 +105,31 @@ export default function Expenses() {
           title="Expenses"
           description="Track, manage, search, and organize every transaction with a premium experience."
           actions={
-            <button
-              type="button"
-              onClick={() => setShowImportModal(true)}
-              className={`${secondaryButtonClass} border-emerald-200/80 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:text-emerald-300`}
-            >
-              <Upload size={15} />
-              <span>Import CSV</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white/80 p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+                <input
+                  type="month"
+                  value={statementMonth}
+                  onChange={(e) => setStatementMonth(e.target.value)}
+                  className={`h-8 rounded-xl border-0 bg-transparent px-2 text-xs ${controlClass}`}
+                  title="Select month for PDF statement"
+                />
+                <MonthlyPdfButton
+                  month={statementMonth}
+                  label="PDF Report"
+                  compact
+                  className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-60"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className={`${secondaryButtonClass} border-emerald-200/80 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/40 dark:text-emerald-300`}
+              >
+                <Upload size={15} />
+                <span>Import CSV</span>
+              </button>
+            </div>
           }
         />
 

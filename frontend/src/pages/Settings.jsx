@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  QrCode,
   Save,
   ShieldCheck,
   Sparkles,
@@ -60,6 +61,7 @@ export default function Settings() {
     budgetAlertThreshold: 80,
     emailAlertsEnabled: false,
     weeklyDigestEnabled: false,
+    upiId: "",
   });
 
   const [sessions, setSessions] = useState({ active_count: 0, items: [] });
@@ -91,6 +93,7 @@ export default function Settings() {
         budgetAlertThreshold: Number(p.budget_alert_threshold || 80),
         emailAlertsEnabled: Boolean(p.email_alerts_enabled),
         weeklyDigestEnabled: Boolean(p.weekly_digest_enabled),
+        upiId: p.upi_id || "",
       });
 
       setSessions(data.sessions || { active_count: 0, items: [] });
@@ -121,6 +124,7 @@ export default function Settings() {
         budgetAlertThreshold: Number(prefs.budgetAlertThreshold),
         emailAlertsEnabled: Boolean(prefs.emailAlertsEnabled),
         weeklyDigestEnabled: Boolean(prefs.weeklyDigestEnabled),
+        upiId: prefs.upiId.trim(),
       });
 
       const updated = res?.data?.data || {};
@@ -316,6 +320,25 @@ export default function Settings() {
                     disabled
                     className={`${controlClass} w-full opacity-70`}
                   />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <QrCode size={13} />
+                    Your UPI ID (For Splits &amp; Udhar Reminders)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. sandeep@okicici or 9876543210@ybl"
+                    value={prefs.upiId}
+                    onChange={(e) =>
+                      setPrefs((p) => ({ ...p, upiId: e.target.value }))
+                    }
+                    className={`${controlClass} w-full`}
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Used to generate instant UPI payment links &amp; QR codes when reminding friends on WhatsApp.
+                  </p>
                 </div>
 
                 <div>

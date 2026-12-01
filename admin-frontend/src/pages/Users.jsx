@@ -1,19 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, UserRound, Shield } from "lucide-react";
+import { Ban, CheckCircle2, Search, Shield, UserRound } from "lucide-react";
 import Layout from "../components/Layout";
 import { PanelSkeleton } from "../components/ui/Skeleton";
 import { PageHeader, controlClass } from "../components/ui/Primitives";
-import { getAdminUserDetails, getAdminUsers } from "../api/admin";
+import {
+  getAdminUserDetails,
+  getAdminUsers,
+  updateAdminUserStatus,
+} from "../api/admin";
 import { formatCurrency, formatDate } from "../utils/format";
 
 export default function Users() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
   const [selectedUserDetails, setSelectedUserDetails] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     const run = async () => {
@@ -49,6 +56,56 @@ export default function Users() {
     }
   };
 
+  const handleToggleSuspend = async (user) => {
+    const currentlySuspended = Number(user?.is_suspended) === 1;
+    const nextSuspended = !currentlySuspended;
+    const actionLabel = nextSuspended ? "Suspend" : "Activate";
+
+    if (
+      !window.confirm(
+        `${actionLabel} ${user?.name || user?.email}? ${
+          nextSuspended
+            ? "This immediately blocks login and active API sessions."
+            : "This restores full account access."
+        }`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setUpdatingStatusId(user.id);
+      setError("");
+      setNotice("");
+
+      const res = await updateAdminUserStatus(user.id, nextSuspended);
+      const nextFlag = res?.data?.data?.is_suspended ?? (nextSuspended ? 1 : 0);
+
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === user.id ? { ...item, is_suspended: nextFlag } : item
+        )
+      );
+
+      setSelectedUserDetails((prev) =>
+        prev?.user?.id === user.id
+          ? { ...prev, user: { ...prev.user, is_suspended: nextFlag } }
+          : prev
+      );
+
+      setNotice(
+        res?.data?.message ||
+          `User ${nextSuspended ? "suspended" : "activated"} successfully.`
+      );
+    } catch (err) {
+      setError(
+        err?.response?.data?.message || "Failed to update account status"
+      );
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   const filteredUsers = useMemo(() => {
     const q = search.toLowerCase().trim();
 
@@ -56,6 +113,10 @@ export default function Users() {
       const name = (user?.name || "").toLowerCase();
       const email = (user?.email || "").toLowerCase();
       const id = String(user?.id || "");
+      const isSuspended = Number(user?.is_suspended) === 1;
+
+      if (statusFilter === "active" && isSuspended) return false;
+      if (statusFilter === "suspended" && !isSuspended) return false;
 
       return (
         name.includes(q) ||
@@ -63,7 +124,7 @@ export default function Users() {
         id.includes(q)
       );
     });
-  }, [users, search]);
+  }, [users, search, statusFilter]);
 
   return (
     <Layout>
@@ -71,27 +132,56 @@ export default function Users() {
         <PageHeader
           eyebrow="Customers"
           title="User Accounts"
-          description="Inspect user accounts, categories, monthly budgets, and historical spend."
+          description="Inspect user accounts, suspend/activate access, review categories, monthly budgets, and historical spend."
           actions={
-            <label className="relative w-full lg:w-96">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                size={16}
-              />
-              <input
-                type="text"
-                placeholder="Search by name, email, or ID..."
-                className={`h-10 w-full pl-9 pr-3.5 ${controlClass}`}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+              <div className="flex rounded-xl border border-white/[0.08] bg-slate-900/70 p-1 text-xs">
+                {[
+                  { key: "all", label: "All" },
+                  { key: "active", label: "Active" },
+                  { key: "suspended", label: "Suspended" },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.key)}
+                    className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                      statusFilter === tab.key
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <label className="relative w-full sm:w-72">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={16}
+                />
+                <input
+                  type="text"
+                  placeholder="Search by name, email, or ID..."
+                  className={`h-10 w-full pl-9 pr-3.5 ${controlClass}`}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+            </div>
           }
         />
 
         {error ? (
           <div className="glass-heavy rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300 animate-slide-up">
             {error}
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div className="glass-heavy rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-xs sm:text-sm text-emerald-300 animate-slide-up">
+            {notice}
           </div>
         ) : null}
 
@@ -132,6 +222,7 @@ export default function Users() {
                       <tr>
                         <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">User</th>
                         <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Role</th>
+                        <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Status</th>
                         <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">Expenses</th>
                         <th className="px-6 py-3.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Spent</th>
                         <th className="px-6 py-3.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Joined</th>
@@ -140,7 +231,12 @@ export default function Users() {
                     </thead>
 
                     <tbody className="divide-y divide-white/[0.04]">
-                      {filteredUsers.map((user) => (
+                      {filteredUsers.map((user) => {
+                        const isSuspended = Number(user?.is_suspended) === 1;
+                        const isAdmin = user?.role === "admin";
+                        const busy = updatingStatusId === user.id;
+
+                        return (
                         <tr
                           key={user.id}
                           className="hover:bg-emerald-500/[0.03] transition-colors"
@@ -163,7 +259,7 @@ export default function Users() {
                           </td>
 
                           <td className="px-6 py-4">
-                            {user?.role === "admin" ? (
+                            {isAdmin ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
                                 <Shield size={10} />
                                 admin
@@ -171,6 +267,20 @@ export default function Users() {
                             ) : (
                               <span className="inline-flex rounded-full border border-slate-700/60 bg-slate-800/60 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
                                 {user?.role || "user"}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="px-6 py-4">
+                            {isSuspended ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+                                <Ban size={10} />
+                                Suspended
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                                <CheckCircle2 size={10} />
+                                Active
                               </span>
                             )}
                           </td>
@@ -188,15 +298,33 @@ export default function Users() {
                           </td>
 
                           <td className="px-6 py-4 text-right">
-                            <button
-                              onClick={() => openUser(user.id)}
-                              className="btn-primary h-8 rounded-xl px-3.5 text-xs font-semibold text-white shadow-sm"
-                            >
-                              Inspect
-                            </button>
+                            <div className="flex justify-end gap-2">
+                              {!isAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleToggleSuspend(user)}
+                                  className={`inline-flex h-8 items-center gap-1 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-60 ${
+                                    isSuspended
+                                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                                      : "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                                  }`}
+                                >
+                                  {isSuspended ? "Activate" : "Suspend"}
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => openUser(user.id)}
+                                className="btn-primary h-8 rounded-xl px-3.5 text-xs font-semibold text-white shadow-sm"
+                              >
+                                Inspect
+                              </button>
+                            </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -224,15 +352,51 @@ export default function Users() {
               {selectedUserDetails && !detailLoading ? (
                 <div className="space-y-5">
                   <div className="border-b border-white/[0.06] pb-4">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-2">
-                      User Profile
-                    </span>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                        User Profile
+                      </span>
+                      {Number(selectedUserDetails?.user?.is_suspended) === 1 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-300">
+                          Suspended
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                          Active
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-lg font-bold text-white">
                       {selectedUserDetails?.user?.name}
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
                       {selectedUserDetails?.user?.email}
                     </p>
+
+                    {selectedUserDetails?.user?.role !== "admin" && (
+                      <button
+                        type="button"
+                        disabled={updatingStatusId === selectedUserDetails?.user?.id}
+                        onClick={() => handleToggleSuspend(selectedUserDetails.user)}
+                        className={`mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition disabled:opacity-60 ${
+                          Number(selectedUserDetails?.user?.is_suspended) === 1
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                            : "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                        }`}
+                      >
+                        {Number(selectedUserDetails?.user?.is_suspended) === 1 ? (
+                          <>
+                            <CheckCircle2 size={14} />
+                            Activate Account
+                          </>
+                        ) : (
+                          <>
+                            <Ban size={14} />
+                            Suspend Account
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
 
                   <DetailList

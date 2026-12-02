@@ -53,11 +53,11 @@ const getGoalsByUser = async (userId) => {
     return rows;
 };
 
-const getGoalById = async (id, userId) => {
+const getGoalById = async (id, userId, { forUpdate = false, conn = db } = {}) => {
     await db.ensureFeatureTables?.();
 
-    const [rows] = await db.query(
-        `SELECT * FROM savings_goals WHERE id = ? AND user_id = ?`,
+    const [rows] = await conn.query(
+        `SELECT * FROM savings_goals WHERE id = ? AND user_id = ?${forUpdate ? " FOR UPDATE" : ""}`,
         [id, userId]
     );
 
@@ -99,8 +99,8 @@ const updateGoal = async (
     return result;
 };
 
-const updateGoalSavedAndStatus = async (id, userId, savedAmount, status) => {
-    const [result] = await db.query(
+const updateGoalSavedAndStatus = async (id, userId, savedAmount, status, conn = db) => {
+    const [result] = await conn.query(
         `UPDATE savings_goals
          SET saved_amount = ?, status = ?
          WHERE id = ? AND user_id = ?`,
@@ -118,17 +118,20 @@ const deleteGoal = async (id, userId) => {
     return result;
 };
 
-const insertGoalTransaction = async ({
-    userId,
-    goalId,
-    accountId,
-    type,
-    amount,
-    transactionDate,
-    note,
-}) => {
+const insertGoalTransaction = async (
+    {
+        userId,
+        goalId,
+        accountId,
+        type,
+        amount,
+        transactionDate,
+        note,
+    },
+    conn = db
+) => {
     await db.ensureFeatureTables?.();
-    const [result] = await db.query(
+    const [result] = await conn.query(
         `INSERT INTO goal_transactions (
             user_id, goal_id, account_id, type, amount, transaction_date, note
          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -172,26 +175,26 @@ const getAllGoalTransactionsForUser = async (userId) => {
     return rows;
 };
 
-const getGoalTransactionById = async (txId, goalId, userId) => {
+const getGoalTransactionById = async (txId, goalId, userId, conn = db) => {
     await db.ensureFeatureTables?.();
-    const [rows] = await db.query(
+    const [rows] = await conn.query(
         `SELECT * FROM goal_transactions WHERE id = ? AND goal_id = ? AND user_id = ?`,
         [txId, goalId, userId]
     );
     return rows[0] || null;
 };
 
-const deleteGoalTransaction = async (txId, goalId, userId) => {
+const deleteGoalTransaction = async (txId, goalId, userId, conn = db) => {
     await db.ensureFeatureTables?.();
-    const [result] = await db.query(
+    const [result] = await conn.query(
         `DELETE FROM goal_transactions WHERE id = ? AND goal_id = ? AND user_id = ?`,
         [txId, goalId, userId]
     );
     return result;
 };
 
-const computeGoalLedgerSum = async (goalId, userId) => {
-    const [rows] = await db.query(
+const computeGoalLedgerSum = async (goalId, userId, conn = db) => {
+    const [rows] = await conn.query(
         `SELECT COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE -amount END), 0) AS net_saved
          FROM goal_transactions
          WHERE goal_id = ? AND user_id = ?`,

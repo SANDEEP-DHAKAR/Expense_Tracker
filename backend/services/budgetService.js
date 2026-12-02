@@ -12,7 +12,17 @@ const getBudgetStatus = async (userId, month = new Date().toISOString().slice(0,
         [userId, month]
     );
 
-    const budget = Number(budgetRows[0]?.monthly_limit || 0);
+    let budget = Number(budgetRows[0]?.monthly_limit || 0);
+    let isInherited = false;
+
+    if (budgetRows.length === 0) {
+        const [previousBudget] = await db.query(
+            `SELECT monthly_limit FROM budgets WHERE user_id = ? AND month <= ? ORDER BY month DESC LIMIT 1`,
+            [userId, month]
+        );
+        budget = Number(previousBudget[0]?.monthly_limit || 0);
+        isInherited = budget > 0;
+    }
 
     const [expenseRows] = await db.query(
         `SELECT COALESCE(SUM(amount), 0) AS total_spent
@@ -55,6 +65,7 @@ const getBudgetStatus = async (userId, month = new Date().toISOString().slice(0,
         remaining,
         status,
         used_percentage: Number(percentage.toFixed(2)),
+        is_inherited: isInherited,
         alert
     };
 };
@@ -158,7 +169,9 @@ const ensureMonthlyBudget = async (userId, month) => {
 
     if (monthly_limit > 0) {
         await db.query(
-            `INSERT INTO budgets (user_id, monthly_limit, month) VALUES (?, ?, ?)`,
+            `INSERT INTO budgets (user_id, monthly_limit, month)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE monthly_limit = VALUES(monthly_limit)`,
             [userId, monthly_limit, month]
         );
     }

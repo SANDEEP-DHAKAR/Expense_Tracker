@@ -46,7 +46,7 @@ export default function NotificationsPanel({
   }, []);
 
   const content = (
-    <div className="relative z-[999999]">
+    <div data-notifications-panel="true" className="relative z-[999999]">
       {/* BACKDROP */}
       <div
         className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm transition-opacity sm:bg-slate-950/20"

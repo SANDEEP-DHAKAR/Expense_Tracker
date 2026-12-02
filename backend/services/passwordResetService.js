@@ -15,13 +15,40 @@ const generateToken = () => {
     return crypto.randomBytes(32).toString('hex');
 };
 
+const getAllowedBaseOrigins = () => {
+    const raw = [
+        process.env.FRONTEND_URL,
+        process.env.CLIENT_URL,
+        process.env.ALLOWED_ORIGINS,
+        process.env.CORS_ORIGINS,
+    ]
+        .filter(Boolean)
+        .join(',');
+
+    return raw
+        .split(',')
+        .map((item) => item.trim().replace(/\/$/, ''))
+        .filter(Boolean);
+};
+
 const getResetLinkBaseUrl = (frontendOrigin) => {
-    return (
-        frontendOrigin ||
+    const fallback = (
         process.env.FRONTEND_URL ||
         process.env.CLIENT_URL ||
         'http://localhost:5173'
     ).replace(/\/$/, '');
+
+    if (!frontendOrigin || typeof frontendOrigin !== 'string') {
+        return fallback;
+    }
+
+    const normalizedOrigin = frontendOrigin.trim().replace(/\/$/, '');
+    const allowedOrigins = getAllowedBaseOrigins();
+    if (allowedOrigins.includes(normalizedOrigin)) {
+        return normalizedOrigin;
+    }
+
+    return fallback;
 };
 
 // ✅ FORGOT PASSWORD - Generate reset token & send email or return link
@@ -60,9 +87,7 @@ const forgotPassword = async (email, frontendOrigin) => {
         success: true,
         message: emailResult.sent
             ? 'Password reset email sent to your inbox'
-            : 'Password reset link generated successfully',
-        resetToken: token,
-        resetLink,
+            : 'If email delivery is configured, a password reset link has been sent to your email.',
         emailSent: emailResult.sent,
     };
 };

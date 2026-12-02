@@ -24,6 +24,31 @@ const ALLOWED_RECEIPT_MIMES = new Set([
     "application/pdf",
 ]);
 
+const normalizeMimeAlias = (mime) => {
+    const clean = String(mime || "").trim().toLowerCase();
+    return clean === "image/jpg" ? "image/jpeg" : clean;
+};
+
+const assertCategoryAccess = async (categoryId, userId) => {
+    if (!categoryId) return null;
+    const cleanId = Number(categoryId);
+    if (!Number.isInteger(cleanId) || cleanId <= 0) {
+        const err = new Error("Invalid category ID");
+        err.status = 400;
+        throw err;
+    }
+    const [rows] = await db.query(
+        `SELECT id FROM categories WHERE id = ? AND (user_id IS NULL OR user_id = ?) LIMIT 1`,
+        [cleanId, userId]
+    );
+    if (!rows.length) {
+        const err = new Error("Selected category not found");
+        err.status = 404;
+        throw err;
+    }
+    return cleanId;
+};
+
 const normalizeReceiptPayload = (receipt) => {
     if (!receipt || typeof receipt !== "object") {
         const err = new Error("Valid receipt payload is required");
@@ -47,8 +72,16 @@ const normalizeReceiptPayload = (receipt) => {
         throw err;
     }
 
-    if (!dataUrl.startsWith("data:") || dataUrl.length > 3500000) {
+    const dataUrlMatch = dataUrl.match(/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!dataUrlMatch || dataUrl.length > 3500000) {
         const err = new Error("Receipt file must be a valid base64 data URL under 2.5MB");
+        err.status = 400;
+        throw err;
+    }
+
+    const embeddedMime = normalizeMimeAlias(dataUrlMatch[1]);
+    if (!ALLOWED_RECEIPT_MIMES.has(embeddedMime) || embeddedMime !== normalizeMimeAlias(mimeType)) {
+        const err = new Error("Receipt content MIME type mismatch");
         err.status = 400;
         throw err;
     }
@@ -59,7 +92,7 @@ const normalizeReceiptPayload = (receipt) => {
             ? Math.round(parsedSize)
             : Math.round((dataUrl.length * 3) / 4);
 
-    return { fileName, mimeType, fileSize, dataUrl };
+    return { fileName, mimeType: normalizeMimeAlias(mimeType), fileSize, dataUrl };
 };
 
 const { createNotification } = require("./notificationService");
@@ -87,15 +120,17 @@ const addExpense = async (userId, data) => {
     }
 
     const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+    const verifiedCategoryId = await assertCategoryAccess(categoryId, userId);
+    const normalizedNote = note ? String(note).trim().slice(0, 255) : null;
     const normalizedReceipt = data.receipt
         ? normalizeReceiptPayload(data.receipt)
         : null;
 
     const result = await createExpense(
         userId,
-        categoryId || null,
+        verifiedCategoryId,
         amount,
-        note || null,
+        normalizedNote,
         expenseDate,
         verifiedAccountId
     );
@@ -256,13 +291,15 @@ const editExpense = async (id, userId, data) => {
             : accountId
               ? await assertAccountOwnership(accountId, userId)
               : null;
+    const verifiedCategoryId = await assertCategoryAccess(categoryId, userId);
+    const normalizedNote = note ? String(note).trim().slice(0, 255) : null;
 
     const result = await updateExpense(
         id,
         userId,
-        categoryId || null,
+        verifiedCategoryId,
         amount,
-        note || null,
+        normalizedNote,
         expenseDate,
         verifiedAccountId
     );
@@ -393,7 +430,7 @@ const importExpensesBatch = async (userId, rows = [], defaultAccountId = null) =
                 : null,
         accountId: verifiedDefaultAcc,
         amount: Number(row.amount),
-        note: row.note ? String(row.note).trim().slice(0, 500) : null,
+        note: row.note ? String(row.note).trim().slice(0, 255) : null,
         expenseDate: row.expenseDate,
     }));
 

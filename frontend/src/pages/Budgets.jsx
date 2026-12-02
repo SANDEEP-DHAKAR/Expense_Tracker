@@ -197,8 +197,8 @@ export default function Budgets() {
         totalBudget += budget;
         totalSpent += spent;
         const diff = budget - spent;
+        totalSavings += diff;
         if (diff >= 0) {
-          totalSavings += diff;
           savedCount += 1;
         } else {
           overbudgetCount += 1;

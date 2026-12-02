@@ -38,8 +38,9 @@ const getExpenses = async (
     }
 ) => {
     await db.ensureFeatureTables?.();
-    const offset = (Number(page) > 1 ? Number(page) - 1 : 0) * Number(limit);
-    const pageSize = Math.min(Math.max(Number(limit) || 10, 1), 1000);
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const pageSize = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 1000);
+    const offset = (pageNum - 1) * pageSize;
 
     const allowedSortFields = ['expense_date', 'amount', 'created_at'];
     const sortField = allowedSortFields.includes(sortBy) ? sortBy : 'expense_date';
@@ -132,7 +133,7 @@ const getExpenses = async (
     return {
         data: rows,
         total: countRows[0].total,
-        page: Number(page),
+        page: pageNum,
         limit: pageSize
     };
 };

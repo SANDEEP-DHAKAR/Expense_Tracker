@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -49,6 +49,13 @@ export default function ImportExpensesModal({
     return def ? String(def.id) : "";
   });
   const [fallbackCategoryId, setFallbackCategoryId] = useState("");
+
+  useEffect(() => {
+    if (!targetAccountId && accounts.length > 0) {
+      const def = accounts.find((a) => a.is_default) || accounts[0];
+      if (def) setTargetAccountId(String(def.id));
+    }
+  }, [accounts, targetAccountId]);
 
   const [previewRows, setPreviewRows] = useState([]);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
@@ -132,7 +139,7 @@ export default function ImportExpensesModal({
       const expenseDate = parseFlexibleDate(rawDate, dateFormatMode);
       const amount = parseFlexibleAmount(rawAmount);
       const creditAmount = parseFlexibleAmount(rawCredit);
-      const note = String(rawNote || "").trim().slice(0, 500);
+      const note = String(rawNote || "").trim().slice(0, 255);
 
       let skipReason = null;
       if (!amount && creditAmount) {

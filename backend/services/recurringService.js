@@ -176,9 +176,11 @@ const processDueRecurringExpenses = async (userId = null) => {
                 break;
             }
 
-            const expenseNote = item.note
-                ? `${item.title} (${item.note})`
-                : `${item.title} (Auto-Recurring)`;
+            const expenseNote = (
+                item.note
+                    ? `${item.title} (${item.note})`
+                    : `${item.title} (Auto-Recurring)`
+            ).slice(0, 255);
 
             await addExpense(item.user_id, {
                 categoryId: item.category_id,
@@ -276,9 +278,11 @@ const addRecurringRule = async (userId, data) => {
     let activeFlag = Boolean(isActive);
 
     if (logFirstNow && cleanStart <= todayStr) {
-        const expenseNote = note
-            ? `${cleanTitle} (${String(note).trim()})`
-            : `${cleanTitle} (Recurring)`;
+        const expenseNote = (
+            note
+                ? `${cleanTitle} (${String(note).trim()})`
+                : `${cleanTitle} (Recurring)`
+        ).slice(0, 255);
 
         await addExpense(userId, {
             categoryId: categoryId || null,
@@ -391,9 +395,11 @@ const payRecurringNow = async (id, userId) => {
         throw createHttpError("This recurring cycle is paused or already processed", 409);
     }
 
-    const expenseNote = existing.note
-        ? `${existing.title} (${existing.note})`
-        : `${existing.title} (Recurring)`;
+    const expenseNote = (
+        existing.note
+            ? `${existing.title} (${existing.note})`
+            : `${existing.title} (Recurring)`
+    ).slice(0, 255);
 
     await addExpense(userId, {
         categoryId: existing.category_id,
@@ -419,7 +425,7 @@ const skipRecurringCycle = async (id, userId) => {
     const nextDue = advanceDate(currentDue, existing.frequency, existing.interval_count);
     const stillActive = !endDate || nextDue <= endDate;
 
-    await claimRecurringCycle({
+    const claimed = await claimRecurringCycle({
         id: existing.id,
         userId,
         expectedNextDueDate: currentDue,
@@ -427,6 +433,10 @@ const skipRecurringCycle = async (id, userId) => {
         lastLoggedAt: toIsoDate(existing.last_logged_at),
         isActive: stillActive,
     });
+
+    if (!claimed) {
+        throw createHttpError("This recurring cycle is paused or already processed", 409);
+    }
 
     const updated = await getRecurringById(id, userId);
     return formatRecurringRecord(updated, todayStr);

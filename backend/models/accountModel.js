@@ -19,7 +19,11 @@ const getAccountsWithBalances = async (userId) => {
             COALESCE(inc_agg.total_income, 0) AS total_income,
             COALESCE(inc_agg.monthly_income, 0) AS monthly_income,
             COALESCE(tr_in_agg.total_in, 0) AS transfers_in,
-            COALESCE(tr_out_agg.total_out, 0) AS transfers_out
+            COALESCE(tr_out_agg.total_out, 0) AS transfers_out,
+            COALESCE(goal_agg.goal_in, 0) AS goal_in,
+            COALESCE(goal_agg.goal_out, 0) AS goal_out,
+            COALESCE(split_agg.split_in, 0) AS split_in,
+            COALESCE(split_agg.split_out, 0) AS split_out
         FROM payment_accounts a
         LEFT JOIN (
             SELECT
@@ -57,11 +61,37 @@ const getAccountsWithBalances = async (userId) => {
             WHERE user_id = ?
             GROUP BY from_account_id
         ) tr_out_agg ON tr_out_agg.account_id = a.id
+        LEFT JOIN (
+            SELECT
+                account_id,
+                SUM(CASE WHEN type = 'withdraw' THEN amount ELSE 0 END) AS goal_in,
+                SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END) AS goal_out
+            FROM goal_transactions
+            WHERE user_id = ? AND account_id IS NOT NULL
+            GROUP BY account_id
+        ) goal_agg ON goal_agg.account_id = a.id
+        LEFT JOIN (
+            SELECT
+                account_id,
+                SUM(CASE WHEN direction = 'received' THEN amount ELSE 0 END) AS split_in,
+                SUM(CASE WHEN direction = 'paid' THEN amount ELSE 0 END) AS split_out
+            FROM split_settlements
+            WHERE user_id = ? AND account_id IS NOT NULL
+            GROUP BY account_id
+        ) split_agg ON split_agg.account_id = a.id
         WHERE a.user_id = ?
         ORDER BY a.is_default DESC, a.id ASC
     `;
 
-    const [rows] = await db.query(query, [userId, userId, userId, userId, userId]);
+    const [rows] = await db.query(query, [
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+    ]);
     return rows;
 };
 
@@ -165,6 +195,8 @@ const deleteAccount = async (id, userId) => {
         db.query(`UPDATE expenses SET account_id = NULL WHERE account_id = ? AND user_id = ?`, [id, userId]),
         db.query(`UPDATE incomes SET account_id = NULL WHERE account_id = ? AND user_id = ?`, [id, userId]),
         db.query(`UPDATE recurring_expenses SET account_id = NULL WHERE account_id = ? AND user_id = ?`, [id, userId]),
+        db.query(`UPDATE goal_transactions SET account_id = NULL WHERE account_id = ? AND user_id = ?`, [id, userId]),
+        db.query(`UPDATE split_settlements SET account_id = NULL WHERE account_id = ? AND user_id = ?`, [id, userId]),
         db.query(
             `DELETE FROM account_transfers WHERE user_id = ? AND (from_account_id = ? OR to_account_id = ?)`,
             [userId, id, id]

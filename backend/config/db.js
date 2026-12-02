@@ -433,7 +433,14 @@ const initSchemaIfEmpty = async () => {
                     .replace(/--.*$/gm, '')
                     .split(';')
                     .map(s => s.trim())
-                    .filter(s => s.length > 0 && !s.toLowerCase().startsWith('create database') && !s.toLowerCase().startsWith('use '));
+                    .filter(
+                        s =>
+                            s.length > 0 &&
+                            !s.toLowerCase().startsWith('create database') &&
+                            !s.toLowerCase().startsWith('use ') &&
+                            !s.toLowerCase().startsWith('drop table')
+                    )
+                    .map(s => s.replace(/^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/i, 'CREATE TABLE IF NOT EXISTS '));
                 
                 await db.query('SET FOREIGN_KEY_CHECKS = 0');
                 for (const statement of statements) {
@@ -446,17 +453,18 @@ const initSchemaIfEmpty = async () => {
                 await db.query('SET FOREIGN_KEY_CHECKS = 1');
                 console.log('✅ Missing tables auto-initialized successfully in TiDB Cloud!');
             }
-        } else {
-            await ensureFeatureTables();
-            console.log(`📊 Connected to TiDB Cloud with all ${existingTableNames.length} tables verified.`);
         }
+
+        await ensureFeatureTables();
+        console.log(`📊 Connected to TiDB Cloud with all ${existingTableNames.length} tables verified.`);
     } catch (err) {
         console.warn('⚠️ Database schema verification notice:', err.message);
     }
 };
 
-initSchemaIfEmpty();
+const initPromise = initSchemaIfEmpty();
 
 db.ensureFeatureTables = ensureFeatureTables;
+db.initPromise = initPromise;
 
 module.exports = db;

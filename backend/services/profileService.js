@@ -158,10 +158,11 @@ const changeUserPassword = async (userId, { currentPassword, newPassword }) => {
 
     const hashed = await hashPassword(newPassword);
     await updateUserPassword(userId, hashed);
+    await revokeAllUserRefreshTokens(userId);
 
     return {
         success: true,
-        message: "Password updated successfully",
+        message: "Password updated successfully. Active sessions have been revoked.",
     };
 };
 

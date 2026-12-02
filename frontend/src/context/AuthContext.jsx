@@ -96,6 +96,8 @@ const AuthProvider = ({ children }) => {
       console.warn("Logout parse error", err);
     } finally {
       localStorage.removeItem("user");
+      localStorage.removeItem("app_currency");
+      localStorage.removeItem("app_locale");
       setUser(null);
     }
   };

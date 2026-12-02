@@ -1,36 +1,34 @@
-const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 
-let admin;
+let firebaseAppApi = null;
+let firebaseAuthApi = null;
 try {
-    admin = require("firebase-admin");
+    firebaseAppApi = require("firebase-admin/app");
+    firebaseAuthApi = require("firebase-admin/auth");
 } catch {
-    // optional fallback if firebase-admin is unavailable
+    // optional if firebase-admin modular subpaths are unavailable
 }
 
 let firebaseInitialized = false;
 const initFirebase = () => {
-    if (firebaseInitialized || !admin) return;
+    if (firebaseInitialized || !firebaseAppApi || !firebaseAuthApi) return;
     try {
-        if (!admin.apps.length) {
+        if (firebaseAppApi.getApps().length === 0) {
             const serviceAccountB64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
             if (serviceAccountB64) {
                 const serviceAccount = JSON.parse(
                     Buffer.from(serviceAccountB64, "base64").toString("utf-8")
                 );
-                admin.initializeApp({
-                    credential: admin.credential.cert(serviceAccount),
+                firebaseAppApi.initializeApp({
+                    credential: firebaseAppApi.cert(serviceAccount),
                 });
-                firebaseInitialized = true;
             } else {
-                admin.initializeApp({
-                    projectId: "eduinnotech-typing-web",
+                firebaseAppApi.initializeApp({
+                    projectId: process.env.FIREBASE_PROJECT_ID || "eduinnotech-typing-web",
                 });
-                firebaseInitialized = true;
             }
-        } else {
-            firebaseInitialized = true;
         }
+        firebaseInitialized = true;
     } catch (e) {
         console.warn("Firebase Admin SDK init warning:", e.message);
     }
@@ -62,12 +60,12 @@ const getClient = () => {
  * @returns {Promise<{email: string, name: string, picture: string, sub: string}>}
  */
 const verifyGoogleIdToken = async (idToken) => {
-    // 1. Try Firebase Admin SDK verification if token is a Firebase token
-    if (admin) {
+    // 1. Try verified Firebase Admin SDK verification if token is a Firebase token
+    if (firebaseAppApi && firebaseAuthApi) {
         try {
             initFirebase();
-            const decodedToken = await admin.auth().verifyIdToken(idToken);
-            if (decodedToken && decodedToken.email) {
+            const decodedToken = await firebaseAuthApi.getAuth().verifyIdToken(idToken);
+            if (decodedToken && decodedToken.email && decodedToken.email_verified !== false) {
                 return {
                     email: decodedToken.email,
                     name: decodedToken.name || decodedToken.email.split("@")[0],
@@ -108,14 +106,10 @@ const verifyGoogleIdToken = async (idToken) => {
         const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
         if (response.ok) {
             const tokenInfo = await response.json();
-            const isValidAud =
-                !googleClientId ||
-                tokenInfo.aud === googleClientId ||
-                tokenInfo.aud === "eduinnotech-typing-web";
+            const isValidAud = googleClientId ? tokenInfo.aud === googleClientId : false;
             const isVerified =
                 tokenInfo.email_verified === "true" ||
-                tokenInfo.email_verified === true ||
-                tokenInfo.email_verified === undefined;
+                tokenInfo.email_verified === true;
 
             if (isValidAud && isVerified && tokenInfo.email) {
                 return {
@@ -127,35 +121,7 @@ const verifyGoogleIdToken = async (idToken) => {
             }
         }
     } catch {
-        // Fall through to JWT decode
-    }
-
-    // 4. Fallback Firebase Token JWT decode verification
-    try {
-        const decoded = jwt.decode(idToken);
-        if (
-            decoded &&
-            (decoded.iss?.includes("securetoken.google.com") ||
-                decoded.aud === "eduinnotech-typing-web" ||
-                decoded.firebase) &&
-            decoded.email
-        ) {
-            // Check expiry
-            if (decoded.exp && decoded.exp * 1000 < Date.now()) {
-                const expiredErr = new Error("Google authentication token has expired. Please sign in again.");
-                expiredErr.status = 401;
-                throw expiredErr;
-            }
-
-            return {
-                email: decoded.email,
-                name: decoded.name || decoded.email.split("@")[0],
-                picture: decoded.picture || null,
-                sub: decoded.sub || decoded.user_id,
-            };
-        }
-    } catch (err) {
-        if (err.status === 401) throw err;
+        // Ignore network errors and reject unverified token
     }
 
     const error = new Error("Invalid or expired Google authentication token");

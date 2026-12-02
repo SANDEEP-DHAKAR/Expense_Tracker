@@ -95,6 +95,26 @@ const edit = async (req, res) => {
     }
 };
 
+const formatDateCell = (val) => {
+    if (!val) return '';
+    if (typeof val === 'string') return val.slice(0, 10);
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    return String(val).slice(0, 10);
+};
+
+const formatCsvCell = (val) => {
+    let str = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+};
+
 // 📤 EXPORT EXPENSES
 const exportExpenses = async (req, res) => {
     try {
@@ -117,12 +137,12 @@ const exportExpenses = async (req, res) => {
             row.note || '',
             row.category_name || '',
             row.account_name || '',
-            row.expense_date ? row.expense_date.toISOString().slice(0, 10) : '',
+            formatDateCell(row.expense_date),
             row.created_at ? new Date(row.created_at).toISOString() : ''
         ]);
 
         const csv = [header, ...rows]
-            .map((line) => line.map((item) => `"${String(item).replace(/"/g, '""')}"`).join(','))
+            .map((line) => line.map(formatCsvCell).join(','))
             .join('\n');
 
         res.setHeader('Content-Type', 'text/csv');

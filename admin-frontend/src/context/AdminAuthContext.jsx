@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { logoutUser } from "../api/auth";
 import { AdminAuthContext } from "./AdminAuthContextValue";
 
@@ -15,6 +15,24 @@ function readStoredAdmin() {
 
 export default function AdminAuthProvider({ children }) {
   const [adminUser, setAdminUser] = useState(readStoredAdmin);
+
+  useEffect(() => {
+    const handleForceLogout = () => {
+      setAdminUser(null);
+    };
+    const handleRefreshed = (event) => {
+      if (event?.detail) {
+        setAdminUser(event.detail);
+      }
+    };
+
+    window.addEventListener("admin-auth-logout", handleForceLogout);
+    window.addEventListener("admin-auth-refreshed", handleRefreshed);
+    return () => {
+      window.removeEventListener("admin-auth-logout", handleForceLogout);
+      window.removeEventListener("admin-auth-refreshed", handleRefreshed);
+    };
+  }, []);
 
   const login = (payload) => {
     localStorage.setItem("adminUser", JSON.stringify(payload));

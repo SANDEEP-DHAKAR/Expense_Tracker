@@ -116,30 +116,47 @@ export function parseFlexibleAmount(raw) {
   return Number(num.toFixed(2));
 }
 
+const toValidatedIsoDate = (year, month, day) => {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) {
+    return null;
+  }
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== m - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+};
+
 export function parseFlexibleDate(raw, formatMode = "dmy") {
   if (!raw) return null;
   const text = String(raw).trim();
   if (!text) return null;
 
   // 1. YYYY-MM-DD (or YYYY/MM/DD or ISO timestamp)
-  const ymd = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const ymd = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/);
   if (ymd) {
     const [, y, m, d] = ymd;
-    const mm = m.padStart(2, "0");
-    const dd = d.padStart(2, "0");
-    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
-      return `${y}-${mm}-${dd}`;
-    }
+    return toValidatedIsoDate(y, m, d);
   }
 
   // 2. DD MMM YYYY or DD-MMM-YYYY (e.g. 30 Nov 2026 or 05-Nov-26)
-  const dMonY = text.match(/^(\d{1,2})[\s-/]([A-Za-z]{3,9})[\s-/](\d{2,4})/);
+  const dMonY = text.match(/^(\d{1,2})[\s-/]([A-Za-z]{3,9})[\s-/](\d{2,4})$/);
   if (dMonY) {
     const [, d, monStr, yRaw] = dMonY;
     const m = MONTH_NAME_MAP[monStr.slice(0, 3).toLowerCase()];
     if (m) {
       const y = yRaw.length === 2 ? `20${yRaw}` : yRaw;
-      return `${y}-${m}-${d.padStart(2, "0")}`;
+      return toValidatedIsoDate(y, m, d);
     }
   }
 
@@ -166,18 +183,7 @@ export function parseFlexibleDate(raw, formatMode = "dmy") {
       month = p2;
     }
 
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    }
-  }
-
-  // 4. Fallback JS Date
-  const parsed = new Date(text);
-  if (!Number.isNaN(parsed.getTime())) {
-    const y = parsed.getFullYear();
-    const m = String(parsed.getMonth() + 1).padStart(2, "0");
-    const d = String(parsed.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    return toValidatedIsoDate(y, month, day);
   }
 
   return null;

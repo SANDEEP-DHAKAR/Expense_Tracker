@@ -19,7 +19,17 @@ export function formatCurrency(value, compact = false) {
 
 export function formatDate(value) {
   if (!value) return "No date";
-  const date = new Date(value);
+  let date;
+  if (typeof value === "string") {
+    const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    } else {
+      date = new Date(value);
+    }
+  } else {
+    date = new Date(value);
+  }
   if (Number.isNaN(date.getTime())) return "No date";
 
   return date.toLocaleDateString("en-IN", {

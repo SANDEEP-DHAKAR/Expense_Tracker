@@ -234,20 +234,30 @@ export default function ReceiptModal({
               </div>
 
               {isPdf ? (
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
-                  <iframe
-                    src={receipt.data_url}
-                    title={receipt.file_name || "PDF Receipt"}
-                    className="h-[52vh] w-full"
-                  />
-                </div>
-              ) : (
+                /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(receipt.data_url) ? (
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+                    <iframe
+                      src={receipt.data_url}
+                      title={receipt.file_name || "PDF Receipt"}
+                      className="h-[52vh] w-full"
+                    />
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300">
+                    Blocked invalid or unsafe PDF receipt payload.
+                  </div>
+                )
+              ) : /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(receipt.data_url) ? (
                 <div className="flex items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950">
                   <img
                     src={receipt.data_url}
                     alt={receipt.file_name || "Expense receipt"}
                     className="max-h-[55vh] w-auto rounded-xl object-contain"
                   />
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-300">
+                  Blocked invalid or unsafe image receipt payload.
                 </div>
               )}
 

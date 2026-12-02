@@ -9,15 +9,25 @@ const {
 
 // 🥇 CREATE CATEGORY
 const createCategoryService = async (userId, data) => {
-    const { name } = data;
+    const cleanName = String(data?.name || '').trim();
 
-    if (!name || name.trim() === '') {
+    if (!cleanName) {
         const error = new Error('Category name required');
         error.status = 400;
         throw error;
     }
 
-    const result = await insertCategory(userId, name);
+    const [existing] = await db.query(
+        `SELECT id FROM categories WHERE (user_id = ? OR user_id IS NULL) AND LOWER(TRIM(name)) = LOWER(?) LIMIT 1`,
+        [userId, cleanName]
+    );
+    if (existing.length > 0) {
+        const error = new Error('Category already exists');
+        error.status = 409;
+        throw error;
+    }
+
+    const result = await insertCategory(userId, cleanName);
 
     return {
         success: true,
@@ -75,7 +85,7 @@ const deleteCategoryService = async (id, userId) => {
 
 // ✏️ UPDATE CATEGORY
 const updateCategoryService = async (id, userId, data) => {
-    const { name } = data;
+    const cleanName = String(data?.name || '').trim();
 
     if (!id) {
         const error = new Error('Category ID required');
@@ -83,13 +93,23 @@ const updateCategoryService = async (id, userId, data) => {
         throw error;
     }
 
-    if (!name || name.trim() === '') {
+    if (!cleanName) {
         const error = new Error('Category name required');
         error.status = 400;
         throw error;
     }
 
-    const result = await updateCategory(id, userId, name);
+    const [duplicate] = await db.query(
+        `SELECT id FROM categories WHERE (user_id = ? OR user_id IS NULL) AND LOWER(TRIM(name)) = LOWER(?) AND id <> ? LIMIT 1`,
+        [userId, cleanName, id]
+    );
+    if (duplicate.length > 0) {
+        const error = new Error('Category already exists');
+        error.status = 409;
+        throw error;
+    }
+
+    const result = await updateCategory(id, userId, cleanName);
     if (result.affectedRows === 0) {
         const error = new Error('Category not found or unauthorized');
         error.status = 404;

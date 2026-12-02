@@ -15,7 +15,7 @@ const getAllNotifications = async (req, res) => {
             data
         });
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             success: false,
             message: error.message
         });
@@ -32,7 +32,7 @@ const getUnreadNotificationCount = async (req, res) => {
             count
         });
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             success: false,
             message: error.message
         });
@@ -51,7 +51,7 @@ const markNotificationRead = async (req, res) => {
             message: 'Notification marked as read'
         });
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             success: false,
             message: error.message
         });

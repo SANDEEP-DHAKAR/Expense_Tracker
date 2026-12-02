@@ -468,7 +468,7 @@ export default function Accounts() {
                   />
                 </div>
 
-                {accountForm.type === "credit_card" ? (
+                {accountForm.type === "credit_card" && (
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Credit Limit (₹)
@@ -488,30 +488,30 @@ export default function Accounts() {
                       className={`${controlClass} w-full`}
                     />
                   </div>
-                ) : (
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Card Theme
-                    </label>
-                    <div className="flex h-10 items-center gap-2">
-                      {Object.keys(COLOR_STYLES).map((col) => (
-                        <button
-                          key={col}
-                          type="button"
-                          onClick={() =>
-                            setAccountForm((p) => ({ ...p, color: col }))
-                          }
-                          aria-label={`Color ${col}`}
-                          className={`h-7 w-7 rounded-full bg-gradient-to-br ${COLOR_STYLES[col].grad} transition ${
-                            accountForm.color === col
-                              ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-white"
-                              : "opacity-70 hover:opacity-100"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
                 )}
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Card Theme
+                  </label>
+                  <div className="flex h-10 items-center gap-2">
+                    {Object.keys(COLOR_STYLES).map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() =>
+                          setAccountForm((p) => ({ ...p, color: col }))
+                        }
+                        aria-label={`Color ${col}`}
+                        className={`h-7 w-7 rounded-full bg-gradient-to-br ${COLOR_STYLES[col].grad} transition ${
+                          accountForm.color === col
+                            ? "ring-2 ring-slate-900 ring-offset-2 dark:ring-white"
+                            : "opacity-70 hover:opacity-100"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50">

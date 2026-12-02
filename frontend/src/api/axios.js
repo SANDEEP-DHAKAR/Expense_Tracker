@@ -68,12 +68,20 @@ api.interceptors.response.use(
             return Promise.reject(error);
         }
 
+        const reqUrl = String(originalRequest?.url || "");
+        const isPublicAuthRequest =
+            reqUrl.includes("/auth/refresh") ||
+            reqUrl.includes("/auth/login") ||
+            reqUrl.includes("/auth/signup") ||
+            reqUrl.includes("/auth/google") ||
+            reqUrl.includes("/auth/forgot-password") ||
+            reqUrl.includes("/auth/reset-password");
+
         if (
             error.response?.status === 401 &&
             originalRequest &&
             !originalRequest._retry &&
-            !originalRequest.url?.includes("/auth/refresh") &&
-            !originalRequest.url?.includes("/auth/login")
+            !isPublicAuthRequest
         ) {
             if (isRefreshing) {
                 return new Promise((resolve, reject) => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Check, Copy, ExternalLink, KeyRound, Mail, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, KeyRound, Mail, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { forgotPassword } from "../api/auth";
@@ -8,10 +8,8 @@ export default function ForgotPassword() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resetLink, setResetLink] = useState("");
-  const [resetToken, setResetToken] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,52 +21,22 @@ export default function ForgotPassword() {
 
     try {
       setLoading(true);
-      setResetLink("");
-      setResetToken("");
-      setCopied(false);
+      setSubmitted(false);
 
       const response = await forgotPassword({ email: email.trim() });
       const data = response.data;
 
-      if (data.resetLink) {
-        setResetLink(data.resetLink);
-        setResetToken(data.resetToken);
-        setEmailSent(Boolean(data.emailSent));
-        toast.success(
-          data.emailSent
-            ? "Reset link sent to your email!"
-            : "Password reset link generated successfully!"
-        );
-      } else {
-        toast.success(data.message || "Reset link generated.");
-      }
+      setSubmitted(true);
+      setEmailSent(Boolean(data?.emailSent));
+      toast.success(
+        data?.message || "Password reset instructions have been processed."
+      );
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Failed to generate password reset link"
+        error.response?.data?.message || "Failed to process password reset request"
       );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleCopy = () => {
-    if (!resetLink) return;
-    navigator.clipboard.writeText(resetLink);
-    setCopied(true);
-    toast.success("Reset link copied to clipboard!");
-    setTimeout(() => setCopied(false), 3000);
-  };
-
-  const handleOpenReset = () => {
-    if (resetToken) {
-      navigate(`/reset-password?token=${resetToken}`);
-    } else if (resetLink) {
-      try {
-        const url = new URL(resetLink);
-        navigate(`${url.pathname}${url.search}`);
-      } catch {
-        navigate("/login");
-      }
     }
   };
 
@@ -146,43 +114,23 @@ export default function ForgotPassword() {
           </button>
         </form>
 
-        {/* Reset Link Display Card */}
-        {resetLink && (
+        {/* Confirmation Card */}
+        {submitted && (
           <div className="mt-6 animate-fade-in rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-5 backdrop-blur-md">
             <div className="mb-2 flex items-center gap-2">
               <div className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-300">
                 <Check size={14} />
               </div>
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                {emailSent ? "Email Sent!" : "Reset Link Ready"}
+                {emailSent ? "Email Sent!" : "Request Processed"}
               </span>
             </div>
 
             <p className="text-xs text-slate-300">
               {emailSent
-                ? "A password reset link has been dispatched to your email address."
-                : "Your password reset token is active. Click below to reset your password directly:"}
+                ? "A password reset link has been dispatched to your email address. Please check your inbox and spam folder."
+                : "Your password reset request has been logged. Please check your configured email delivery."}
             </p>
-
-            <div className="mt-4 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={handleOpenReset}
-                className="btn-indigo-glow inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white"
-              >
-                <ExternalLink size={16} />
-                Reset Password Now
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
-              >
-                {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                {copied ? "Link Copied!" : "Copy Reset Link"}
-              </button>
-            </div>
           </div>
         )}
 

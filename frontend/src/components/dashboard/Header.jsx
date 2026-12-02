@@ -62,6 +62,9 @@ export default function Header() {
 
   useEffect(() => {
     function handleClickOutside(event) {
+      if (event.target?.closest?.("[data-notifications-panel]")) {
+        return;
+      }
       if (
         notificationRef.current &&
         !notificationRef.current.contains(event.target)

@@ -296,8 +296,17 @@ export default function Categories() {
                               {isEditing ? (
                                 <input
                                   type="text"
+                                  maxLength={60}
                                   value={editingName}
                                   onChange={(e) => setEditingName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleUpdate(cat.id);
+                                    } else if (e.key === "Escape") {
+                                      setEditingId(null);
+                                    }
+                                  }}
                                   className={`h-9 w-full max-w-[220px] px-3 ${controlClass}`}
                                 />
                               ) : (

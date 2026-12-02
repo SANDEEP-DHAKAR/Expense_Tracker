@@ -24,9 +24,22 @@ const formatAccountRow = (row) => {
     const monthlyIncome = Number(row.monthly_income || 0);
     const transfersIn = Number(row.transfers_in || 0);
     const transfersOut = Number(row.transfers_out || 0);
+    const goalIn = Number(row.goal_in || 0);
+    const goalOut = Number(row.goal_out || 0);
+    const splitIn = Number(row.split_in || 0);
+    const splitOut = Number(row.split_out || 0);
     const creditLimit = row.credit_limit !== null ? Number(row.credit_limit) : null;
 
-    const netFlow = openingBalance + totalIncome + transfersIn - totalSpent - transfersOut;
+    const netFlow =
+        openingBalance +
+        totalIncome +
+        transfersIn +
+        goalIn +
+        splitIn -
+        totalSpent -
+        transfersOut -
+        goalOut -
+        splitOut;
     const isCreditCard = row.type === "credit_card";
     const outstandingDue = isCreditCard ? Math.max(-netFlow, 0) : 0;
     const availableCredit =

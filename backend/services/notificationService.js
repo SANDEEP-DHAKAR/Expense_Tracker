@@ -31,10 +31,15 @@ const getUnreadCount = async (userId) => {
 
 // ✅ MARK AS READ
 const markAsRead = async (id, userId) => {
-    await db.query(
+    const [result] = await db.query(
         `UPDATE notifications SET is_read = TRUE WHERE id = ? AND user_id = ?`,
         [id, userId]
     );
+    if (!result || result.affectedRows === 0) {
+        const error = new Error('Notification not found');
+        error.status = 404;
+        throw error;
+    }
 };
 
 module.exports = {

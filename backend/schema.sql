@@ -478,15 +478,8 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- Default categories and admin account
 -- ==============================================================================
 
--- Example Super Admin Account (Password: Admin12345)
--- Hash generated using bcrypt salt 10
-INSERT INTO `users` (`name`, `email`, `password`, `role`)
-VALUES (
-    'Admin Sandeep',
-    'sandeep@gmail.com',
-    '$2b$10$w8T9Vv8Fm0U3Xm6Z0L3z4OD2T2xZ7Fm1j6M3Q8H6K5Y4L2M1N0O1P',
-    'admin'
-) ON DUPLICATE KEY UPDATE `role` = 'admin';
+-- Example Super Admin Account: run `npm run db:admin` (uses backend/create_admin.js)
+-- with ADMIN_EMAIL / ADMIN_PASSWORD in backend/.env rather than a static placeholder hash.
 
 -- ==============================================================================
 -- END OF SCHEMA DEFINITION

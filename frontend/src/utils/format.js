@@ -48,11 +48,24 @@ export function formatCurrency(value, compact = false) {
   }).format(amount);
 }
 
-export function formatDate(value) {
-  if (!value) return "No date";
-
+const parseDateSafely = (value) => {
+  if (!value) return null;
+  if (typeof value === "string") {
+    const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      const d = Number(match[3]);
+      return new Date(y, m - 1, d);
+    }
+  }
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "No date";
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+export function formatDate(value) {
+  const date = parseDateSafely(value);
+  if (!date) return "No date";
 
   return date.toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -63,13 +76,11 @@ export function formatDate(value) {
 
 export function formatInputDate(value) {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
-      return value.slice(0, 10);
-    }
-    return "";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value.trim())) {
+    return value.trim().slice(0, 10);
   }
+  const date = parseDateSafely(value);
+  if (!date) return "";
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");

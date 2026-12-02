@@ -1,3 +1,4 @@
+const db = require("../config/db");
 const {
     createGoal,
     getGoalsByUser,
@@ -239,44 +240,60 @@ const editGoal = async (id, userId, data) => {
 };
 
 const recordGoalTransaction = async (goalId, userId, data) => {
-    const goal = await getGoalById(goalId, userId);
-    if (!goal) {
-        throw createHttpError("Savings goal not found", 404);
-    }
-
     const txType = String(data.type).toLowerCase();
     const txAmount = Number(data.amount);
-    const currentSaved = Number(goal.saved_amount || 0);
-
-    if (txType === "withdraw" && txAmount > currentSaved) {
-        throw createHttpError(
-            `Cannot withdraw more than current saved amount (₹${currentSaved.toLocaleString("en-IN")})`,
-            400
-        );
-    }
-
     const verifiedAccountId = await assertAccountOwnership(data.accountId, userId);
 
-    await insertGoalTransaction({
-        userId,
-        goalId: goal.id,
-        accountId: verifiedAccountId,
-        type: txType,
-        amount: txAmount,
-        transactionDate: toIsoDate(data.transactionDate) || getTodayIso(),
-        note: data.note ? String(data.note).trim() : null,
-    });
+    const conn = await db.getConnection();
+    let goal;
+    let nextStatus;
 
-    const newSaved = Math.max(await computeGoalLedgerSum(goal.id, userId), 0);
-    const targetAmount = Number(goal.target_amount || 0);
-    let nextStatus = goal.status;
-    if (goal.status !== "paused") {
-        nextStatus = newSaved >= targetAmount ? "completed" : "active";
-    } else if (newSaved >= targetAmount) {
-        nextStatus = "completed";
+    try {
+        await conn.beginTransaction();
+
+        goal = await getGoalById(goalId, userId, { forUpdate: true, conn });
+        if (!goal) {
+            throw createHttpError("Savings goal not found", 404);
+        }
+
+        const currentSaved = Number(goal.saved_amount || 0);
+        if (txType === "withdraw" && txAmount > currentSaved) {
+            throw createHttpError(
+                `Cannot withdraw more than current saved amount (₹${currentSaved.toLocaleString("en-IN")})`,
+                400
+            );
+        }
+
+        await insertGoalTransaction(
+            {
+                userId,
+                goalId: goal.id,
+                accountId: verifiedAccountId,
+                type: txType,
+                amount: txAmount,
+                transactionDate: toIsoDate(data.transactionDate) || getTodayIso(),
+                note: data.note ? String(data.note).trim() : null,
+            },
+            conn
+        );
+
+        const newSaved = Math.max(await computeGoalLedgerSum(goal.id, userId, conn), 0);
+        const targetAmount = Number(goal.target_amount || 0);
+        nextStatus = goal.status;
+        if (goal.status !== "paused") {
+            nextStatus = newSaved >= targetAmount ? "completed" : "active";
+        } else if (newSaved >= targetAmount) {
+            nextStatus = "completed";
+        }
+
+        await updateGoalSavedAndStatus(goal.id, userId, newSaved, nextStatus, conn);
+        await conn.commit();
+    } catch (err) {
+        await conn.rollback().catch(() => null);
+        throw err;
+    } finally {
+        conn.release();
     }
-
-    await updateGoalSavedAndStatus(goal.id, userId, newSaved, nextStatus);
 
     if (goal.status !== "completed" && nextStatus === "completed") {
         createNotification(
@@ -292,36 +309,47 @@ const recordGoalTransaction = async (goalId, userId, data) => {
 };
 
 const removeGoalTransaction = async (goalId, txId, userId) => {
-    const goal = await getGoalById(goalId, userId);
-    if (!goal) {
-        throw createHttpError("Savings goal not found", 404);
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        const goal = await getGoalById(goalId, userId, { forUpdate: true, conn });
+        if (!goal) {
+            throw createHttpError("Savings goal not found", 404);
+        }
+
+        const tx = await getGoalTransactionById(txId, goalId, userId, conn);
+        if (!tx) {
+            throw createHttpError("Goal transaction not found", 404);
+        }
+
+        const delta = tx.type === "deposit" ? -Number(tx.amount) : Number(tx.amount);
+        const projectedBalance = Number(goal.saved_amount || 0) + delta;
+        if (projectedBalance < 0) {
+            throw createHttpError(
+                "Cannot delete this deposit because withdrawals have already used these funds",
+                400
+            );
+        }
+
+        await deleteGoalTransaction(txId, goalId, userId, conn);
+        const newSaved = Math.max(await computeGoalLedgerSum(goalId, userId, conn), 0);
+        const targetAmount = Number(goal.target_amount || 0);
+        const nextStatus =
+            goal.status === "paused"
+                ? "paused"
+                : newSaved >= targetAmount
+                  ? "completed"
+                  : "active";
+
+        await updateGoalSavedAndStatus(goalId, userId, newSaved, nextStatus, conn);
+        await conn.commit();
+    } catch (err) {
+        await conn.rollback().catch(() => null);
+        throw err;
+    } finally {
+        conn.release();
     }
-
-    const tx = await getGoalTransactionById(txId, goalId, userId);
-    if (!tx) {
-        throw createHttpError("Goal transaction not found", 404);
-    }
-
-    const delta = tx.type === "deposit" ? -Number(tx.amount) : Number(tx.amount);
-    const projectedBalance = Number(goal.saved_amount || 0) + delta;
-    if (projectedBalance < 0) {
-        throw createHttpError(
-            "Cannot delete this deposit because withdrawals have already used these funds",
-            400
-        );
-    }
-
-    await deleteGoalTransaction(txId, goalId, userId);
-    const newSaved = Math.max(await computeGoalLedgerSum(goalId, userId), 0);
-    const targetAmount = Number(goal.target_amount || 0);
-    const nextStatus =
-        goal.status === "paused"
-            ? "paused"
-            : newSaved >= targetAmount
-              ? "completed"
-              : "active";
-
-    await updateGoalSavedAndStatus(goalId, userId, newSaved, nextStatus);
 
     const updated = await getGoalById(goalId, userId);
     const txs = await getGoalTransactionsByGoal(goalId, userId);

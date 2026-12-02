@@ -274,6 +274,9 @@ const addSplitBill = async (userId, data) => {
 
         const computedShares = customShares.map((s) => {
             const rawVal = Number(s.value || 0);
+            if (!Number.isFinite(rawVal) || rawVal < 0) {
+                throw createHttpError("Participant share values cannot be negative", 400);
+            }
             const amt =
                 cleanType === "percentage"
                     ? Number(((totalAmt * rawVal) / 100).toFixed(2))
@@ -286,6 +289,9 @@ const addSplitBill = async (userId, data) => {
         });
 
         const rawMyVal = Number(myShare || 0);
+        if (!Number.isFinite(rawMyVal) || rawMyVal < 0) {
+            throw createHttpError("Your share cannot be negative", 400);
+        }
         resolvedMyShare =
             cleanType === "percentage"
                 ? Number(((totalAmt * rawMyVal) / 100).toFixed(2))

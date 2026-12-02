@@ -41,7 +41,6 @@ const getBudget = async (req, res) => {
             });
         }
 
-        await ensureMonthlyBudget(userId, month);
         const data = await getBudgetStatus(userId, month);
 
         return res.json({

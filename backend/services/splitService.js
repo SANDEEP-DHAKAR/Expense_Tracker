@@ -12,7 +12,7 @@ const {
     deleteSettlement,
     markContactReminded,
 } = require("../models/splitModel");
-const { addExpense } = require("./expenseService");
+const { addExpense, assertCategoryAccess } = require("./expenseService");
 const { assertAccountOwnership } = require("./accountService");
 
 const createHttpError = (message, status = 400) => {
@@ -337,6 +337,13 @@ const addSplitBill = async (userId, data) => {
         throw createHttpError("No valid owed shares resulted from this split", 400);
     }
 
+    const verifiedCategoryId = categoryId
+        ? await assertCategoryAccess(categoryId, userId)
+        : null;
+    const verifiedAccountId = accountId
+        ? await assertAccountOwnership(accountId, userId)
+        : null;
+
     const billResult = await createSplitBillWithShares({
         userId,
         title: String(title).trim(),
@@ -345,19 +352,19 @@ const addSplitBill = async (userId, data) => {
         paidByContactId: resolvedPaidByContactId,
         splitType: cleanType,
         transactionDate,
-        categoryId: categoryId ? Number(categoryId) : null,
-        note: note ? String(note).trim() : null,
+        categoryId: verifiedCategoryId,
+        note: note ? String(note).trim().slice(0, 255) : null,
         shares: sharesToInsert,
     });
 
     if (logMyShareToExpenses && resolvedMyShare > 0) {
         await addExpense(userId, {
-            categoryId: categoryId ? Number(categoryId) : null,
-            accountId: accountId ? Number(accountId) : null,
+            categoryId: verifiedCategoryId,
+            accountId: verifiedAccountId,
             amount: resolvedMyShare,
-            note: `${String(title).trim()} (My Split Share)`,
+            note: `${String(title).trim()} (My Split Share)`.slice(0, 255),
             expenseDate: transactionDate,
-        }).catch(() => null);
+        });
     }
 
     return {

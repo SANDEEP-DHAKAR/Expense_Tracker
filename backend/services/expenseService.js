@@ -549,4 +549,5 @@ module.exports = {
     fetchExpenseReceipt,
     saveExpenseReceipt,
     removeExpenseReceipt,
+    assertCategoryAccess,
 };

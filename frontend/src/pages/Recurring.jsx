@@ -163,6 +163,9 @@ export default function Recurring() {
 
   useEffect(() => {
     loadData();
+    const onGlobalUpdate = () => loadData();
+    window.addEventListener("sf:data-updated", onGlobalUpdate);
+    return () => window.removeEventListener("sf:data-updated", onGlobalUpdate);
   }, [loadData]);
 
   const handleField = (key, value) => {

@@ -112,6 +112,9 @@ export default function Insights() {
 
   useEffect(() => {
     loadInsights(month);
+    const onGlobalUpdate = () => loadInsights(month);
+    window.addEventListener("sf:data-updated", onGlobalUpdate);
+    return () => window.removeEventListener("sf:data-updated", onGlobalUpdate);
   }, [month, loadInsights]);
 
   const overview = data?.overview || {};

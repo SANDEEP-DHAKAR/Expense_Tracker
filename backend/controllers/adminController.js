@@ -183,6 +183,7 @@ exports.getUserDetails = async (req, res) => {
 
 exports.getAllExpenses = async (req, res) => {
   try {
+    await db.ensureFeatureTables?.();
     const [rows] = await db.query(
       `SELECT
         e.id,

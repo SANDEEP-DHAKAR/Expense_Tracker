@@ -8,7 +8,7 @@ const {
     toggleRecurringStatus,
     deleteRecurring,
 } = require("../models/recurringModel");
-const { addExpense } = require("./expenseService");
+const { addExpense, assertCategoryAccess } = require("./expenseService");
 const { createNotification } = require("./notificationService");
 const { assertAccountOwnership } = require("./accountService");
 
@@ -272,6 +272,7 @@ const addRecurringRule = async (userId, data) => {
     if (!cleanStart) throw createHttpError("Valid startDate required", 400);
 
     const verifiedAccountId = await assertAccountOwnership(accountId, userId);
+    const verifiedCategoryId = await assertCategoryAccess(categoryId, userId);
 
     let initialNextDue = nextDueDate ? toIsoDate(nextDueDate) : cleanStart;
     let initialLastLogged = null;
@@ -285,7 +286,7 @@ const addRecurringRule = async (userId, data) => {
         ).slice(0, 255);
 
         await addExpense(userId, {
-            categoryId: categoryId || null,
+            categoryId: verifiedCategoryId,
             accountId: verifiedAccountId,
             amount: Number(amount),
             note: expenseNote,
@@ -301,7 +302,7 @@ const addRecurringRule = async (userId, data) => {
 
     const result = await createRecurring({
         userId,
-        categoryId: categoryId || null,
+        categoryId: verifiedCategoryId,
         accountId: verifiedAccountId,
         title: cleanTitle,
         amount: Number(amount),
@@ -339,8 +340,15 @@ const editRecurringRule = async (id, userId, data) => {
               ? await assertAccountOwnership(data.accountId, userId)
               : null;
 
+    const verifiedCategoryId =
+        data.categoryId === undefined
+            ? existing.category_id
+            : data.categoryId
+              ? await assertCategoryAccess(data.categoryId, userId)
+              : null;
+
     await updateRecurring(id, userId, {
-        categoryId: data.categoryId !== undefined ? data.categoryId : existing.category_id,
+        categoryId: verifiedCategoryId,
         accountId: verifiedAccountId,
         title: cleanTitle,
         amount: Number(data.amount),
